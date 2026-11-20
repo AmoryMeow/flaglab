@@ -1,0 +1,47 @@
+# Dependencies
+node_modules/
+
+# Build output (tsc, Vite, NestJS)
+dist/
+build/
+*.tsbuildinfo
+vite.config.*.timestamp-*
+
+# Turborepo
+.turbo/
+
+# Tests: Vitest, Playwright
+coverage/
+test-results/
+playwright-report/
+blob-report/
+playwright/.cache/
+
+# Storybook
+storybook-static/
+*storybook.log
+
+# Environment
+.env
+.env.*
+!.env.example
+
+# Docker: personal local overrides
+docker-compose.override.yml
+compose.override.yaml
+
+# Logs
+logs/
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Editors: share only workspace settings and recommended extensions
+.idea/
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+*.swp
+*~

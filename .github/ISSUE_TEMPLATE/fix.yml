@@ -1,0 +1,34 @@
+name: Fix
+description: Something does not work as intended, or technical debt to pay off.
+labels: ["fix"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem
+      description: What is wrong. For a bug, include steps to reproduce.
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behaviour
+    validations:
+      required: true
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Where it was found (PR, file, TODO), logs, screenshots, environment.
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      value: |
+        - [ ] A test reproduces the problem and passes after the fix
+        - [ ] 
+    validations:
+      required: true
