@@ -21,7 +21,7 @@ Until the first public release, the project runs a lighter version of these rule
 | SemVer stability guarantees, deprecation policy, OpenAPI breaking-change check | **Deferred** until 1.0. Breaking changes are allowed before 1.0 but must be named in the changeset. |
 | Performance budgets, k6, size-limit | **Deferred** until the hardening stage. |
 | OpenTelemetry, error tracking, runbooks | **Deferred** until the hardening stage. Structured logging applies now. |
-| `SECURITY.md`, supported versions, Renovate, dependency licence check | **Deferred** until the public announcement. Secret scanning and permissive-only dependencies apply now. |
+| `SECURITY.md`, supported versions, Renovate, dependency licence check | **Deferred** until the public announcement. Secret scanning, permissive-only dependencies and blocked install scripts apply now. |
 | End-to-end tests | **Applies** to critical paths once they exist in the UI. |
 
 ## Principles
@@ -173,6 +173,7 @@ The boundaries are enforced by lint rules and checked in CI.
 - Every mutation writes an audit log entry: who, what, when, and before and after values.
 - API keys are scoped to a project and environment, hashed at rest and shown once on creation. Client-side keys are read-only.
 - Dependencies are updated weekly by Renovate. CI runs dependency vulnerability and license checks. Runtime dependencies must use permissive licences (MIT, BSD, ISC, Apache-2.0) so that any licence can be chosen for the project. Dev dependencies may also use MPL-2.0.
+- Install scripts of dependencies are blocked by default: npm runs them only for packages approved in `allowScripts` in the root `package.json`. Record each decision with `npm install-scripts approve <pkg>` or `npm install-scripts deny <pkg>`. A PR that approves a script explains in its description why the package needs it.
 - The admin UI ships with a strict Content Security Policy.
 
 ## Accessibility and internationalization
