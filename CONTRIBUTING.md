@@ -172,7 +172,7 @@ The boundaries are enforced by lint rules and checked in CI.
 - Authorization is enforced on the server for every endpoint. The admin UI hiding a control is never a security measure.
 - Every mutation writes an audit log entry: who, what, when, and before and after values.
 - API keys are scoped to a project and environment, hashed at rest and shown once on creation. Client-side keys are read-only.
-- Dependencies are updated weekly by Renovate. CI runs dependency vulnerability and license checks. Runtime dependencies must use permissive licences (MIT, BSD, ISC, Apache-2.0) so that any licence can be chosen for the project.
+- Dependencies are updated weekly by Renovate. CI runs dependency vulnerability and license checks. Runtime dependencies must use permissive licences (MIT, BSD, ISC, Apache-2.0) so that any licence can be chosen for the project. Dev dependencies may also use MPL-2.0.
 - The admin UI ships with a strict Content Security Policy.
 
 ## Accessibility and internationalization
