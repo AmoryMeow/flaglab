@@ -37,6 +37,7 @@ jobs:
           # restore-keys picks the most recent entry from earlier commits.
           key: turbo-${{ runner.os }}-${{ github.sha }}
           restore-keys: turbo-${{ runner.os }}-
+      - run: docker compose config --quiet
       - run: npm run format:check
       - run: npm run lint
       - run: npm run typecheck
