@@ -16,7 +16,8 @@
       "outputs": ["coverage/**"]
     },
     "//#lint:root": {},
-    "//#test:root": {}
+    "//#test:root": {},
+    "//#typecheck:root": {}
   },
   "globalDependencies": [
     "tsconfig.base.json",

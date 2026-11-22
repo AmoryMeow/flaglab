@@ -1,8 +1,20 @@
 {
   "$schema": "../node_modules/@changesets/config/schema.json",
   "fixed": [["@flaglab/*"]],
-  "privatePackages": { "version": true, "tag": false },
+  "privatePackages": {
+    "version": true,
+    "tag": false
+  },
   "changelog": "@changesets/cli/changelog",
   "commit": false,
-  "baseBranch": "main"
+  "baseBranch": "main",
+  "changedFilePatterns": [
+    "**",
+    "!**/*.test.ts",
+    "!**/*.test.tsx",
+    "!**/__snapshots__/**",
+    "!**/*.config.ts",
+    "!**/tsconfig*.json",
+    "!**/*.md"
+  ]
 }

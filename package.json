@@ -21,7 +21,8 @@
   "packageManager": "npm@11.20.0",
   "scripts": {
     "build": "turbo run build",
-    "typecheck": "turbo run typecheck",
+    "typecheck": "turbo run typecheck typecheck:root",
+    "typecheck:root": "tsc -p tsconfig.json",
     "lint": "turbo run lint lint:root",
     "lint:root": "oxlint --type-aware --deny-warnings *.ts tests",
     "test": "turbo run test test:root",
