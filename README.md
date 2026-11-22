@@ -19,6 +19,23 @@ Self-hostable feature flags, access control and A/B testing.
 npm install
 ```
 
+### Local services
+
+The server needs PostgreSQL and a Redis-compatible server. `compose.yaml` runs PostgreSQL 18 and [Valkey](https://valkey.io) in Docker; the apps themselves run on the host.
+
+You need a Docker engine with Compose v2: Docker Desktop (a paid subscription is required in companies with more than 250 employees or more than $10 million in annual revenue), OrbStack (free for personal use) or Colima (free).
+
+```sh
+cp .env.example .env          # once; edit the ports if 5432 or 6379 are taken
+docker compose up --wait      # start and wait until both services are healthy
+docker compose stop           # stop, keeping the data
+docker compose down --volumes # stop and delete all local data
+```
+
+- Ports are bound to `127.0.0.1` only. If you change `POSTGRES_PORT` or `VALKEY_PORT` in `.env`, change the port in `DATABASE_URL` or `REDIS_URL` as well.
+- After a major PostgreSQL upgrade in `compose.yaml`, the old data cannot be read: reset it with `docker compose down --volumes`.
+- Any Redis-compatible server works instead of Valkey, including Redis itself: point `REDIS_URL` at it.
+
 ### Common commands
 
 Run from the repository root. [Turborepo](https://turborepo.com) runs each task in every workspace that defines it, in dependency order, and skips tasks whose inputs have not changed.
