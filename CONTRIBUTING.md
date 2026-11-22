@@ -17,7 +17,7 @@ Until the first public release, the project runs a lighter version of these rule
 | Issues                                                                         | **Simplified:** one issue per task, labelled `feature` or `fix`, in a release milestone or in the backlog. Small fixes, refactors and docs go straight to a PR. |
 | PR template                                                                    | **Simplified:** what, why, how it was tested, screenshots for UI.                                                                                               |
 | Accessibility and i18n in the Definition of Done                               | **Applies** to new UI.                                                                                                                                          |
-| Changesets (fixed mode, one version for the whole product)                     | **Applies.** Versions follow `0.y.z`: a breaking change bumps `y`, everything else bumps `z`.                                                                   |
+| Changesets (fixed mode, one version for the whole product)                     | **Applies.** Versions follow `0.y.z`: a breaking change bumps `y`, everything else bumps `z` (`minor` and `patch` changesets, see [Changesets](#changesets)).   |
 | SemVer stability guarantees, deprecation policy, OpenAPI breaking-change check | **Deferred** until 1.0. Breaking changes are allowed before 1.0 but must be named in the changeset.                                                             |
 | Performance budgets, k6, size-limit                                            | **Deferred** until the hardening stage.                                                                                                                         |
 | OpenTelemetry, error tracking, runbooks                                        | **Deferred** until the hardening stage. Structured logging applies now.                                                                                         |
@@ -160,6 +160,17 @@ The rules are in `.oxlintrc.json`; `tests/boundaries.test.ts` checks them for ev
 - **Bucketing never changes silently.** A change to hashing or bucketing would reassign users between variants, so it ships as a new, explicitly versioned algorithm. Existing flags keep the old one until they are migrated deliberately.
 - **Deprecation.** A deprecated API or option keeps working for at least one minor release and emits a warning (a response header for the API, a console warning in SDKs). It is removed only in the next major version, with migration notes.
 
+### Changesets
+
+- Every PR that changes a package or app adds a changeset: run `npx changeset`, choose the packages and the bump, and write a summary for the changelog. The file in `.changeset/` is committed with the PR.
+- No changeset is needed when a PR only changes tests, configuration or docs inside workspaces (`*.test.ts`, `*.config.ts`, `tsconfig*.json`, `*.md`) or anything outside `apps/*` and `packages/*`.
+- Before 1.0, Changesets bumps literally (`major` on `0.y.z` gives `1.0.0`), so:
+  - a breaking change is `minor`, and its summary starts with "Breaking:" and explains the migration;
+  - everything else is `patch`;
+  - `major` is not used, and `npm test` fails on a `major` changeset.
+- All workspaces share one version. A new workspace starts at `0.0.0` and joins the shared version at the next release.
+- `npm run changeset:version` applies the pending changesets, writes the changelogs and updates `package-lock.json`. It is run only when preparing a release.
+
 ## Database
 
 - Migrations are generated with Drizzle, checked in, reviewed like code and are forward-only.
@@ -237,7 +248,7 @@ A PR can merge only when all required checks pass:
 - build of every package and app
 - bundle size limits
 - OpenAPI breaking-change check
-- changeset present for changes to published packages
+- changeset present for changes to packages and apps
 - secret scan, dependency vulnerability scan and licence check
 
 ## Project management

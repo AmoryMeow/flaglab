@@ -1,0 +1,8 @@
+{
+  "$schema": "../node_modules/@changesets/config/schema.json",
+  "fixed": [["@flaglab/*"]],
+  "privatePackages": { "version": true, "tag": false },
+  "changelog": "@changesets/cli/changelog",
+  "commit": false,
+  "baseBranch": "main"
+}
