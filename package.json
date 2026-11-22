@@ -28,9 +28,11 @@
     "test:root": "vitest run --project root",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "changeset:version": "changeset version && npm install --package-lock-only",
     "prepare": "husky"
   },
   "devDependencies": {
+    "@changesets/cli": "^3.0.3",
     "@commitlint/cli": "^21.2.4",
     "@commitlint/config-conventional": "^21.2.4",
     "@types/node": "^26.6.6",
