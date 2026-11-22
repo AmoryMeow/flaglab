@@ -1,0 +1,11 @@
+# Architecture Decision Records
+
+Decisions that are hard to reverse — the data model, public APIs, the configuration format, the security model — are recorded here before they are implemented.
+
+- Records use the [MADR](https://adr.github.io/madr/) format and are numbered: `0001-short-title.md`.
+- A record is never edited after it is accepted, except for its status. To change a decision, write a new record that supersedes it and set the old one's status to `superseded by 000N`.
+- A record links the issue it came from.
+
+| Record                                                              | Status   |
+| ------------------------------------------------------------------- | -------- |
+| [0001 Flag configuration format](0001-flag-configuration-format.md) | accepted |
