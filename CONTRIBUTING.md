@@ -6,23 +6,23 @@ These are the rules the project is built by. They apply to every change, includi
 
 Until the first public release, the project runs a lighter version of these rules. Everything below this section describes the full process; this table says what applies now.
 
-| Rule | Status before 1.0 |
-|---|---|
-| Branch → pull request → green CI → merge into `main` | **Applies.** Maintainers may merge their own PRs after a self-review of the diff. |
-| Conventional Commits (commitlint) | **Applies.** |
-| CI: format, lint, typecheck, unit and integration tests, build | **Applies.** |
-| Tests for `rules` and `stats`, server authorization tests | **Applies**, including coverage thresholds for `rules` and `stats`. |
-| Database migration rules | **Applies.** |
-| ADRs | **Applies** for decisions that are hard to reverse; a short ADR is enough. |
-| Issues | **Simplified:** one issue per task, labelled `feature` or `fix`, in a release milestone or in the backlog. Small fixes, refactors and docs go straight to a PR. |
-| PR template | **Simplified:** what, why, how it was tested, screenshots for UI. |
-| Accessibility and i18n in the Definition of Done | **Applies** to new UI. |
-| Changesets (fixed mode, one version for the whole product) | **Applies.** Versions follow `0.y.z`: a breaking change bumps `y`, everything else bumps `z`. |
-| SemVer stability guarantees, deprecation policy, OpenAPI breaking-change check | **Deferred** until 1.0. Breaking changes are allowed before 1.0 but must be named in the changeset. |
-| Performance budgets, k6, size-limit | **Deferred** until the hardening stage. |
-| OpenTelemetry, error tracking, runbooks | **Deferred** until the hardening stage. Structured logging applies now. |
-| `SECURITY.md`, supported versions, Renovate, dependency licence check | **Deferred** until the public announcement. Secret scanning, permissive-only dependencies and blocked install scripts apply now. |
-| End-to-end tests | **Applies** to critical paths once they exist in the UI. |
+| Rule                                                                           | Status before 1.0                                                                                                                                               |
+| ------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Branch → pull request → green CI → merge into `main`                           | **Applies.** Maintainers may merge their own PRs after a self-review of the diff.                                                                               |
+| Conventional Commits (commitlint)                                              | **Applies.**                                                                                                                                                    |
+| CI: format, lint, typecheck, unit and integration tests, build                 | **Applies.**                                                                                                                                                    |
+| Tests for `rules` and `stats`, server authorization tests                      | **Applies**, including coverage thresholds for `rules` and `stats`.                                                                                             |
+| Database migration rules                                                       | **Applies.**                                                                                                                                                    |
+| ADRs                                                                           | **Applies** for decisions that are hard to reverse; a short ADR is enough.                                                                                      |
+| Issues                                                                         | **Simplified:** one issue per task, labelled `feature` or `fix`, in a release milestone or in the backlog. Small fixes, refactors and docs go straight to a PR. |
+| PR template                                                                    | **Simplified:** what, why, how it was tested, screenshots for UI.                                                                                               |
+| Accessibility and i18n in the Definition of Done                               | **Applies** to new UI.                                                                                                                                          |
+| Changesets (fixed mode, one version for the whole product)                     | **Applies.** Versions follow `0.y.z`: a breaking change bumps `y`, everything else bumps `z`.                                                                   |
+| SemVer stability guarantees, deprecation policy, OpenAPI breaking-change check | **Deferred** until 1.0. Breaking changes are allowed before 1.0 but must be named in the changeset.                                                             |
+| Performance budgets, k6, size-limit                                            | **Deferred** until the hardening stage.                                                                                                                         |
+| OpenTelemetry, error tracking, runbooks                                        | **Deferred** until the hardening stage. Structured logging applies now.                                                                                         |
+| `SECURITY.md`, supported versions, Renovate, dependency licence check          | **Deferred** until the public announcement. Secret scanning, permissive-only dependencies and blocked install scripts apply now.                                |
+| End-to-end tests                                                               | **Applies** to critical paths once they exist in the UI.                                                                                                        |
 
 ## Principles
 
@@ -66,14 +66,14 @@ Until the first public release, the project runs a lighter version of these rule
 
 ### Commit messages
 
-[Conventional Commits](https://www.conventionalcommits.org/) are required and enforced by commitlint.
+[Conventional Commits](https://www.conventionalcommits.org/) are required and enforced by commitlint in a `commit-msg` hook, which `npm install` sets up.
 
 ```
-<type>(<scope>): <summary in imperative mood, lower case, no period>
+<type>[(<scope>)]: <summary in imperative mood, lower case, no period>
 ```
 
 - Types: `feat`, `fix`, `perf`, `refactor`, `test`, `docs`, `build`, `ci`, `chore`, `revert`.
-- Scopes: `server`, `admin`, `sdk-js`, `sdk-react`, `rules`, `stats`, `ui`, `contracts`, `simulator`, `demo`, `docs`, `ci`, `deps`.
+- Scopes, optional: `server`, `admin`, `sdk-js`, `rules`, `stats`, `ui`, `contracts`, `cli`, `simulator`, `demo`, `docs`, `ci`, `deps`.
 - Breaking changes use `!` after the scope and a `BREAKING CHANGE:` footer explaining the migration.
 
 ## Definition of Done
@@ -103,42 +103,49 @@ A change is done when all of the following hold:
 
 ### Package boundaries
 
-The boundaries are enforced by lint rules and checked in CI.
+| Package          | May import from `@flaglab/*`        |
+| ---------------- | ----------------------------------- |
+| `rules`, `stats` | nothing                             |
+| `contracts`      | `rules`, with `import type` only    |
+| `sdk-js`         | `rules`, `contracts`                |
+| `ui`             | nothing                             |
+| `cli`            | `contracts`, `rules`                |
+| `admin`          | `ui`, `contracts`, `rules`, `stats` |
+| `server`         | `contracts`, `rules`, `stats`       |
+| `demo-shop`      | `sdk-js`                            |
+| `simulator`      | `contracts`, `sdk-js`               |
 
-| Package | May depend on | Must not depend on |
-|---|---|---|
-| `rules`, `stats` | nothing at runtime | anything else in the repo, Node or browser APIs |
-| `contracts` | `zod`; type-only imports from `rules` | `server`, `admin` |
-| `sdk-js` | `rules`, `contracts` | `server`, `admin`, `ui` |
-| `sdk-react` | `sdk-js`, `react` | `server`, `admin` |
-| `ui` | `react`, styling and a11y libraries | `server`, `admin`, `sdk-*` |
-| `admin` | `ui`, `contracts`, `rules`, `stats` | `server` internals |
-| `server` | `contracts`, `rules`, `stats` | `admin`, `ui` |
+Any other `@flaglab/*` import is a lint error. `demo-shop` stands in for a customer's application, so it uses Flaglab only through the SDK.
 
-`rules` and `stats` run identically on the server, in browsers and in React Native, so they stay dependency-free.
+`rules` and `stats` run identically on the server, in browsers and in React Native, so they import nothing outside their own package: no npm packages, no Node or browser APIs.
+
+Inside a workspace, modules import each other with `./` paths or through the `#src/*` subpath import declared in its `package.json` (`import { match } from '#src/match.js'`). `../` imports in `src` are lint errors, because a relative path can reach another workspace's sources.
+
+The rules are in `.oxlintrc.json`; `tests/boundaries.test.ts` checks them for every row of the table.
 
 ### Errors and logging
 
 - Errors are typed and carry a stable machine-readable `code`. Never swallow an error; handle it or let it propagate.
 - API errors follow RFC 9457 (Problem Details).
 - Logs are structured JSON with a request ID. No personal data, secrets or flag evaluation contexts in logs.
-- Comments explain *why*, not *what*.
+- Comments explain _why_, not _what_.
 
 ### Formatting and linting
 
-- ESLint and Prettier are the source of truth; formatting is never discussed in review.
+- oxlint and Prettier are the source of truth; formatting is never discussed in review.
+- A `pre-commit` hook formats and lints the staged files.
 - Lint warnings are treated as errors in CI.
 
 ## Testing
 
-| Layer | Tool | What it covers |
-|---|---|---|
-| Unit | Vitest | `rules`, `stats`, SDK logic, pure functions. Property-based tests (fast-check) for rule evaluation and bucketing. |
-| Statistical validation | Vitest + `simulator` | A/A tests keep the false-positive rate at α; A/B tests with a known effect detect it at the designed power; SRM detection triggers on skewed splits. |
-| Integration | Vitest + Testcontainers | Server modules against real PostgreSQL and Redis. Authorization: every endpoint has a test that a user without the permission gets `403`. |
-| Component | Storybook + Vitest browser mode | UI components and rule-graph nodes, with axe accessibility checks. |
-| End-to-end | Playwright | Critical paths only: create flag, edit rules, submit and approve a change, publish, run an experiment, import from code. |
-| Load | k6 | Flag config delivery and event ingestion, run nightly against a fixed baseline. |
+| Layer                  | Tool                            | What it covers                                                                                                                                       |
+| ---------------------- | ------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Unit                   | Vitest                          | `rules`, `stats`, SDK logic, pure functions. Property-based tests (fast-check) for rule evaluation and bucketing.                                    |
+| Statistical validation | Vitest + `simulator`            | A/A tests keep the false-positive rate at α; A/B tests with a known effect detect it at the designed power; SRM detection triggers on skewed splits. |
+| Integration            | Vitest + Testcontainers         | Server modules against real PostgreSQL and Redis. Authorization: every endpoint has a test that a user without the permission gets `403`.            |
+| Component              | Storybook + Vitest browser mode | UI components and rule-graph nodes, with axe accessibility checks.                                                                                   |
+| End-to-end             | Playwright                      | Critical paths only: create flag, edit rules, submit and approve a change, publish, run an experiment, import from code.                             |
+| Load                   | k6                              | Flag config delivery and event ingestion, run nightly against a fixed baseline.                                                                      |
 
 - Coverage thresholds: `rules` and `stats` at least 95% of lines and branches; the rest of the repo at least 80%. Coverage is a floor, not a goal.
 - Tests are deterministic: no real network, no wall-clock time (inject a clock), seeded randomness.
@@ -187,13 +194,13 @@ The boundaries are enforced by lint rules and checked in CI.
 
 Each budget is enforced in CI. A PR that breaks a budget either fixes it or raises the budget in the same PR with a justification.
 
-| Budget | Limit | Check |
-|---|---|---|
-| Local flag evaluation in `sdk-js` | p99 under 1 ms for 100 rules | benchmark |
-| `sdk-js` bundle | under 10 KB min+gzip | size-limit |
-| Admin initial JavaScript | under 250 KB min+gzip | size-limit |
-| Flag config endpoint | p95 under 50 ms at the baseline load | k6, nightly |
-| Event ingestion | accepts the baseline load without growing the queue backlog | k6, nightly |
+| Budget                            | Limit                                                       | Check       |
+| --------------------------------- | ----------------------------------------------------------- | ----------- |
+| Local flag evaluation in `sdk-js` | p99 under 1 ms for 100 rules                                | benchmark   |
+| `sdk-js` bundle                   | under 10 KB min+gzip                                        | size-limit  |
+| Admin initial JavaScript          | under 250 KB min+gzip                                       | size-limit  |
+| Flag config endpoint              | p95 under 50 ms at the baseline load                        | k6, nightly |
+| Event ingestion                   | accepts the baseline load without growing the queue backlog | k6, nightly |
 
 ## Observability
 

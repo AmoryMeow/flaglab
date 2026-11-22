@@ -22,12 +22,24 @@
   "scripts": {
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
-    "lint": "turbo run lint",
-    "test": "turbo run test"
+    "lint": "turbo run lint lint:root",
+    "lint:root": "oxlint --type-aware --deny-warnings *.ts tests",
+    "test": "turbo run test test:root",
+    "test:root": "vitest run --project root",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "prepare": "husky"
   },
   "devDependencies": {
+    "@commitlint/cli": "^21.2.4",
+    "@commitlint/config-conventional": "^21.2.4",
     "@types/node": "^26.6.6",
     "@vitest/coverage-v8": "^5.1.1",
+    "husky": "^9.1.7",
+    "lint-staged": "^17.6.2",
+    "oxlint": "^1.94.0",
+    "oxlint-tsgolint": "^7.0.2008",
+    "prettier": "^3.10.1",
     "turbo": "^2.11.13",
     "typescript": "~6.0.3",
     "vite": "^8.3.8",
@@ -35,5 +47,9 @@
   },
   "allowScripts": {
     "fsevents": false
+  },
+  "lint-staged": {
+    "*": "prettier --write --ignore-unknown",
+    "*.{ts,tsx}": "oxlint --type-aware --deny-warnings"
   }
 }

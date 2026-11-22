@@ -1,9 +1,13 @@
 import { defineConfig } from 'vitest/config';
 
-// Root config for editors and `npx vitest` from the root. Coverage thresholds
-// are enforced by each workspace's own `test` script, run through Turborepo.
+// Coverage thresholds live in each workspace's config, which its own `test`
+// script uses; this root config only groups projects for editors and `npx vitest`.
 export default defineConfig({
   test: {
-    projects: ['apps/*/vitest.config.ts', 'packages/*/vitest.config.ts'],
+    projects: [
+      'apps/*/vitest.config.ts',
+      'packages/*/vitest.config.ts',
+      { test: { name: 'root', include: ['tests/**/*.test.ts'] } },
+    ],
   },
 });

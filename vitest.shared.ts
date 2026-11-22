@@ -1,7 +1,6 @@
 import { defineConfig } from 'vitest/config';
+import { defaultServerConditions } from 'vite';
 
-// Base Vitest config for every workspace. A workspace extends it with
-// `mergeConfig(shared, defineConfig({ ... }))` in its own vitest.config.ts.
 export default defineConfig({
   test: {
     include: ['src/**/*.test.{ts,tsx}'],
@@ -14,4 +13,5 @@ export default defineConfig({
       thresholds: { lines: 80, branches: 80 },
     },
   },
+  ssr: { resolve: { conditions: ['@flaglab/source', ...defaultServerConditions] } },
 });

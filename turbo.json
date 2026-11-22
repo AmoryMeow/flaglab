@@ -5,8 +5,23 @@
       "dependsOn": ["^build"],
       "outputs": ["dist/**"]
     },
-    "typecheck": { "dependsOn": ["^build"] },
-    "lint": { "dependsOn": ["^build"] },
-    "test": { "dependsOn": ["^build"], "outputs": ["coverage/**"] }
-  }
+    "typecheck": {
+      "dependsOn": ["^build"]
+    },
+    "lint": {
+      "dependsOn": ["^build"]
+    },
+    "test": {
+      "dependsOn": ["^build"],
+      "outputs": ["coverage/**"]
+    },
+    "//#lint:root": {},
+    "//#test:root": {}
+  },
+  "globalDependencies": [
+    "tsconfig.base.json",
+    "tsconfig.isomorphic.json",
+    "vitest.shared.ts",
+    ".oxlintrc.json"
+  ]
 }

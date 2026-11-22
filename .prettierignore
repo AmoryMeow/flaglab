@@ -1,0 +1,10 @@
+# Build output and caches
+dist/
+coverage/
+.turbo/
+
+# Generated files
+package-lock.json
+
+# Local tool settings
+.claude/

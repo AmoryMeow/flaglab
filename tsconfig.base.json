@@ -1,25 +1,18 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
   "compilerOptions": {
-    // Type checking
     "strict": true,
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": true,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
-
-    // Modules
     "module": "nodenext",
     "verbatimModuleSyntax": true,
     "isolatedModules": true,
-
-    // Emit
     "target": "ES2024",
     "declaration": true,
     "declarationMap": true,
     "sourceMap": true,
-
-    // Performance
     "skipLibCheck": true
   }
 }

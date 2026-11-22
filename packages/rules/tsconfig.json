@@ -1,12 +1,11 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
-  // Type-checks sources, tests and the Vitest config; used by editors.
-  // Builds use tsconfig.build.json.
   "extends": "../../tsconfig.isomorphic.json",
   "compilerOptions": {
     "noEmit": true,
     "allowImportingTsExtensions": true,
-    "types": ["node"]
+    "types": ["node"],
+    "customConditions": ["@flaglab/source"]
   },
   "include": ["src", "vitest.config.ts"]
 }

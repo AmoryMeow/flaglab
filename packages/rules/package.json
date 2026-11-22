@@ -10,9 +10,16 @@
       "import": "./dist/index.js"
     }
   },
+  "imports": {
+    "#src/*.js": {
+      "@flaglab/source": "./src/*.ts",
+      "default": "./dist/*.js"
+    }
+  },
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc -p tsconfig.json",
+    "lint": "oxlint --type-aware --deny-warnings",
     "test": "vitest run"
   }
 }

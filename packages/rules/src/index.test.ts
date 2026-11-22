@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { PACKAGE_NAME } from './index.ts';
+import { PACKAGE_NAME } from '#src/index.js';
 
 describe('@flaglab/rules', () => {
   it('exposes its entry point', () => {
