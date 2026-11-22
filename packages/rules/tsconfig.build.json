@@ -1,6 +1,5 @@
 {
   "$schema": "https://json.schemastore.org/tsconfig",
-  // Emits dist/. No DOM and no Node.js types: rules runs everywhere.
   "extends": "../../tsconfig.isomorphic.json",
   "compilerOptions": {
     "rootDir": "src",

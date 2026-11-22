@@ -1,6 +1,6 @@
 name: Feature
 description: New behaviour, tooling or infrastructure.
-labels: ["feature"]
+labels: ['feature']
 body:
   - type: textarea
     id: goal

@@ -1,6 +1,6 @@
 name: Fix
 description: Something does not work as intended, or technical debt to pay off.
-labels: ["fix"]
+labels: ['fix']
 body:
   - type: textarea
     id: problem
