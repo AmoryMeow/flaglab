@@ -1,0 +1,465 @@
+{
+  "$schema": "./evaluation.schema.json",
+  "description": "Evaluation fixtures for an engine that supports format version 1 (ADR 0003, ADR 0004). See README.md.",
+  "supportedFormatVersion": 1,
+  "configurations": {
+    "reasons": {
+      "formatVersion": 1,
+      "flags": {
+        "new-checkout": {
+          "key": "new-checkout",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "country", "operator": "equals", "value": "DE" }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": {
+            "kind": "rollout",
+            "bucketingKey": "userId",
+            "splits": [
+              { "variant": "on", "weight": 1000 },
+              { "variant": "off", "weight": 9000 }
+            ]
+          }
+        },
+        "disabled": {
+          "key": "disabled",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": false,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "country", "operator": "equals", "value": "DE" }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": {
+            "kind": "rollout",
+            "bucketingKey": "userId",
+            "splits": [
+              { "variant": "on", "weight": 1000 },
+              { "variant": "off", "weight": 9000 }
+            ]
+          }
+        },
+        "newer-format": {
+          "key": "newer-format",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 2,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [
+                { "attribute": "email", "operator": "matches", "value": "@example\\.com$" }
+              ],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": {
+            "kind": "rollout",
+            "bucketingKey": "userId",
+            "splits": [
+              { "variant": "on", "weight": 1000 },
+              { "variant": "off", "weight": 9000 }
+            ]
+          }
+        },
+        "newer-disabled": {
+          "key": "newer-disabled",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": false,
+          "minFormatVersion": 2,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "newer-renamed": {
+          "key": "new-checkout",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 2,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "malformed-disabled": {
+          "key": "malformed-disabled",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "",
+          "enabled": false,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "malformed": {
+          "key": "malformed",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "maybe",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "country", "operator": "equals", "value": "DE" }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": {
+            "kind": "rollout",
+            "bucketingKey": "userId",
+            "splits": [
+              { "variant": "on", "weight": 1000 },
+              { "variant": "off", "weight": 9000 }
+            ]
+          }
+        },
+        "null-flag": null,
+        "string-flag": "on",
+        "list-flag": [],
+        "string-min-format-version": {
+          "key": "string-min-format-version",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": "2",
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "checkout": {
+          "key": "new-checkout",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "country", "operator": "equals", "value": "DE" }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": {
+            "kind": "rollout",
+            "bucketingKey": "userId",
+            "splits": [
+              { "variant": "on", "weight": 1000 },
+              { "variant": "off", "weight": 9000 }
+            ]
+          }
+        },
+        "unknown-fields": {
+          "key": "unknown-fields",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true, "note": "x" },
+            { "key": "off", "value": false, "note": "x" }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "note": "x",
+              "condition": [
+                { "attribute": "country", "operator": "equals", "value": "DE", "note": "x" }
+              ],
+              "outcome": { "kind": "variant", "variant": "on", "note": "x" }
+            }
+          ],
+          "defaultOutcome": {
+            "kind": "rollout",
+            "bucketingKey": "userId",
+            "note": "x",
+            "splits": [
+              { "variant": "on", "weight": 1000, "note": "x" },
+              { "variant": "off", "weight": 9000, "note": "x" }
+            ]
+          },
+          "note": "x"
+        }
+      }
+    },
+    "newer-format-version": {
+      "formatVersion": 2,
+      "flags": {
+        "new-checkout": {
+          "key": "new-checkout",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "country", "operator": "equals", "value": "DE" }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": {
+            "kind": "rollout",
+            "bucketingKey": "userId",
+            "splits": [
+              { "variant": "on", "weight": 1000 },
+              { "variant": "off", "weight": 9000 }
+            ]
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "a newer formatVersion, for an unknown key",
+      "configuration": "newer-format-version",
+      "flagKey": "missing",
+      "context": {},
+      "expected": { "reason": "UNSUPPORTED_FORMAT_VERSION" }
+    },
+    {
+      "name": "a newer formatVersion, for a key that exists",
+      "configuration": "newer-format-version",
+      "flagKey": "new-checkout",
+      "context": { "country": "DE" },
+      "expected": { "reason": "UNSUPPORTED_FORMAT_VERSION" }
+    },
+    {
+      "name": "an unknown key",
+      "configuration": "reasons",
+      "flagKey": "missing",
+      "context": {},
+      "expected": { "reason": "FLAG_NOT_FOUND" }
+    },
+    {
+      "name": "a key named constructor",
+      "configuration": "reasons",
+      "flagKey": "constructor",
+      "context": {},
+      "expected": { "reason": "FLAG_NOT_FOUND" }
+    },
+    {
+      "name": "a key named toString",
+      "configuration": "reasons",
+      "flagKey": "toString",
+      "context": {},
+      "expected": { "reason": "FLAG_NOT_FOUND" }
+    },
+    {
+      "name": "a key named hasOwnProperty",
+      "configuration": "reasons",
+      "flagKey": "hasOwnProperty",
+      "context": {},
+      "expected": { "reason": "FLAG_NOT_FOUND" }
+    },
+    {
+      "name": "a key named __proto__",
+      "configuration": "reasons",
+      "flagKey": "__proto__",
+      "context": {},
+      "expected": { "reason": "FLAG_NOT_FOUND" }
+    },
+    {
+      "name": "a higher minFormatVersion, on a flag that is malformed under version 1",
+      "configuration": "reasons",
+      "flagKey": "newer-format",
+      "context": { "email": "a@example.com" },
+      "expected": { "reason": "UNSUPPORTED_FLAG_FORMAT" }
+    },
+    {
+      "name": "a higher minFormatVersion comes before disabled",
+      "configuration": "reasons",
+      "flagKey": "newer-disabled",
+      "context": {},
+      "expected": { "reason": "UNSUPPORTED_FLAG_FORMAT" }
+    },
+    {
+      "name": "a higher minFormatVersion comes before the key check",
+      "configuration": "reasons",
+      "flagKey": "newer-renamed",
+      "context": {},
+      "expected": { "reason": "UNSUPPORTED_FLAG_FORMAT" }
+    },
+    {
+      "name": "malformed comes before disabled",
+      "configuration": "reasons",
+      "flagKey": "malformed-disabled",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a malformed flag, for a context that matches a valid rule",
+      "configuration": "reasons",
+      "flagKey": "malformed",
+      "context": { "country": "DE" },
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a malformed flag, for an empty context",
+      "configuration": "reasons",
+      "flagKey": "malformed",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a flag that is null",
+      "configuration": "reasons",
+      "flagKey": "null-flag",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a flag that is a string",
+      "configuration": "reasons",
+      "flagKey": "string-flag",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a flag that is a list",
+      "configuration": "reasons",
+      "flagKey": "list-flag",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a minFormatVersion that is a string is never compared as a number",
+      "configuration": "reasons",
+      "flagKey": "string-min-format-version",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a flag whose key differs from its key in flags",
+      "configuration": "reasons",
+      "flagKey": "checkout",
+      "context": { "country": "DE" },
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a disabled flag serves the off variant",
+      "configuration": "reasons",
+      "flagKey": "disabled",
+      "context": { "country": "DE", "userId": "u_123" },
+      "expected": { "reason": "FLAG_DISABLED", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "a disabled flag with a default rollout needs no bucketing key",
+      "configuration": "reasons",
+      "flagKey": "disabled",
+      "context": {},
+      "expected": { "reason": "FLAG_DISABLED", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "a matching rule",
+      "configuration": "reasons",
+      "flagKey": "new-checkout",
+      "context": { "country": "DE" },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "no matching rule, with a rollout as the default outcome",
+      "configuration": "reasons",
+      "flagKey": "new-checkout",
+      "context": { "country": "FR", "userId": "u_123" },
+      "expected": {
+        "reason": "NO_RULE_MATCH",
+        "variant": { "key": "off", "value": false },
+        "bucket": 8283
+      }
+    },
+    {
+      "name": "no matching rule, without the bucketing key of the default rollout",
+      "configuration": "reasons",
+      "flagKey": "new-checkout",
+      "context": { "country": "FR" },
+      "expected": { "reason": "MISSING_BUCKETING_KEY", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "unknown fields at every level, for a matching rule",
+      "configuration": "reasons",
+      "flagKey": "unknown-fields",
+      "context": { "country": "DE" },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "unknown fields at every level, for the default rollout",
+      "configuration": "reasons",
+      "flagKey": "unknown-fields",
+      "context": { "userId": "u_123" },
+      "expected": {
+        "reason": "NO_RULE_MATCH",
+        "variant": { "key": "off", "value": false },
+        "bucket": 8283
+      }
+    }
+  ]
+}

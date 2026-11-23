@@ -40,7 +40,7 @@ const off = { key: 'off', value: false };
 
 const rollout = (salt?: string): EnvironmentConfig =>
   configOf({
-    f: {
+    'new-checkout': {
       ...flag,
       rules: [],
       defaultOutcome: { ...flag.defaultOutcome, ...(salt === undefined ? {} : { salt }) },
@@ -97,8 +97,8 @@ describe('reasons', () => {
   });
 
   it('FLAG_DISABLED serves the off variant', () => {
-    const disabled = configOf({ f: { ...flag, enabled: false } });
-    expect(evaluate(disabled, 'f', { country: 'DE' })).toEqual({
+    const disabled = configOf({ 'new-checkout': { ...flag, enabled: false } });
+    expect(evaluate(disabled, 'new-checkout', { country: 'DE' })).toEqual({
       reason: 'FLAG_DISABLED',
       variant: off,
     });
@@ -111,26 +111,44 @@ describe('reasons', () => {
   });
 
   it('UNSUPPORTED_FLAG_FORMAT for a flag from a newer format version', () => {
-    expect(evaluate(configOf({ f: { minFormatVersion: 2, type: 'json' } }), 'f', {})).toEqual({
+    expect(
+      evaluate(
+        configOf({ 'new-checkout': { minFormatVersion: 2, type: 'json' } }),
+        'new-checkout',
+        {},
+      ),
+    ).toEqual({
       reason: 'UNSUPPORTED_FLAG_FORMAT',
     });
   });
 
   it('UNSUPPORTED_FORMAT_VERSION for a configuration from a newer format version', () => {
-    expect(evaluate(configOf({}, 2), 'f', {})).toEqual({ reason: 'UNSUPPORTED_FORMAT_VERSION' });
+    expect(evaluate(configOf({}, 2), 'new-checkout', {})).toEqual({
+      reason: 'UNSUPPORTED_FORMAT_VERSION',
+    });
   });
 
   it('MALFORMED_FLAG for every context, even one that matches a valid rule', () => {
-    const broken = configOf({ f: { ...flag, offVariant: 'maybe' } });
-    expect(evaluate(broken, 'f', { country: 'DE' })).toEqual({ reason: 'MALFORMED_FLAG' });
-    expect(evaluate(broken, 'f', {})).toEqual({ reason: 'MALFORMED_FLAG' });
+    const broken = configOf({ 'new-checkout': { ...flag, offVariant: 'maybe' } });
+    expect(evaluate(broken, 'new-checkout', { country: 'DE' })).toEqual({
+      reason: 'MALFORMED_FLAG',
+    });
+    expect(evaluate(broken, 'new-checkout', {})).toEqual({ reason: 'MALFORMED_FLAG' });
   });
 
   it('MALFORMED_FLAG for a key whose value is undefined', () => {
     const withUndefined: EnvironmentConfig = Object.assign(configOf({}), {
-      flags: { f: undefined },
+      flags: { 'new-checkout': undefined },
     });
-    expect(evaluate(withUndefined, 'f', {})).toEqual({ reason: 'MALFORMED_FLAG' });
+    expect(evaluate(withUndefined, 'new-checkout', {})).toEqual({ reason: 'MALFORMED_FLAG' });
+  });
+
+  it('MALFORMED_FLAG for a flag whose key differs from its key in flags (ADR 0004)', () => {
+    const renamed = configOf({ checkout: flag });
+    expect(evaluate(renamed, 'checkout', { country: 'DE' })).toEqual({ reason: 'MALFORMED_FLAG' });
+    expect(evaluate(configOf({ 'New-Checkout': flag }), 'New-Checkout', {})).toEqual({
+      reason: 'MALFORMED_FLAG',
+    });
   });
 });
 
@@ -156,8 +174,8 @@ describe('order of checks', () => {
   it('minFormatVersion comes before malformed and disabled', () => {
     expect(
       evaluate(
-        configOf({ f: { ...flag, minFormatVersion: 2, enabled: false, salt: '' } }),
-        'f',
+        configOf({ 'new-checkout': { ...flag, minFormatVersion: 2, enabled: false, salt: '' } }),
+        'new-checkout',
         {},
       ),
     ).toEqual({
@@ -165,15 +183,26 @@ describe('order of checks', () => {
     });
   });
 
+  it('minFormatVersion comes before the key check', () => {
+    const newer = configOf({ checkout: { ...flag, minFormatVersion: 2 } });
+    expect(evaluate(newer, 'checkout', {})).toEqual({ reason: 'UNSUPPORTED_FLAG_FORMAT' });
+  });
+
   it('malformed comes before disabled', () => {
-    expect(evaluate(configOf({ f: { ...flag, enabled: false, salt: '' } }), 'f', {})).toEqual({
+    expect(
+      evaluate(
+        configOf({ 'new-checkout': { ...flag, enabled: false, salt: '' } }),
+        'new-checkout',
+        {},
+      ),
+    ).toEqual({
       reason: 'MALFORMED_FLAG',
     });
   });
 
   it('rules are tried in order and the first match wins', () => {
     const twoRules = configOf({
-      f: {
+      'new-checkout': {
         ...flag,
         rules: [
           { id: 'first', condition: [], outcome: { kind: 'variant', variant: 'off' } },
@@ -181,12 +210,15 @@ describe('order of checks', () => {
         ],
       },
     });
-    expect(evaluate(twoRules, 'f', {})).toMatchObject({ reason: 'RULE_MATCH', ruleId: 'first' });
+    expect(evaluate(twoRules, 'new-checkout', {})).toMatchObject({
+      reason: 'RULE_MATCH',
+      ruleId: 'first',
+    });
   });
 
   it('a matched rule without its bucketing key ends evaluation', () => {
     const rolloutFirst = configOf({
-      f: {
+      'new-checkout': {
         ...flag,
         rules: [
           {
@@ -198,7 +230,7 @@ describe('order of checks', () => {
         ],
       },
     });
-    expect(evaluate(rolloutFirst, 'f', {})).toEqual({
+    expect(evaluate(rolloutFirst, 'new-checkout', {})).toEqual({
       reason: 'MISSING_BUCKETING_KEY',
       variant: off,
       ruleId: 'rollout',
@@ -208,10 +240,10 @@ describe('order of checks', () => {
 
 describe('bucketing', () => {
   it('the rollout salt takes precedence over the flag salt', () => {
-    expect(evaluate(rollout('experiment-7'), 'f', { userId: 'u_123' })).toMatchObject({
+    expect(evaluate(rollout('experiment-7'), 'new-checkout', { userId: 'u_123' })).toMatchObject({
       bucket: bucket('experiment-7', 'u_123'),
     });
-    expect(evaluate(rollout(), 'f', { userId: 'u_123' })).toMatchObject({
+    expect(evaluate(rollout(), 'new-checkout', { userId: 'u_123' })).toMatchObject({
       bucket: bucket('a1b2c3', 'u_123'),
     });
   });
@@ -222,14 +254,14 @@ describe('bucketing', () => {
     ['null', null],
   ])('a bucketing key that is %s is missing', (_label, userId) => {
     const context: Context = JSON.parse(JSON.stringify({ userId }));
-    expect(evaluate(rollout(), 'f', context)).toEqual({
+    expect(evaluate(rollout(), 'new-checkout', context)).toEqual({
       reason: 'MISSING_BUCKETING_KEY',
       variant: off,
     });
   });
 
   it('a bucketing key of spaces only is bucketed as it is', () => {
-    expect(evaluate(rollout(), 'f', { userId: '   ' })).toMatchObject({
+    expect(evaluate(rollout(), 'new-checkout', { userId: '   ' })).toMatchObject({
       bucket: bucket('a1b2c3', '   '),
     });
   });
@@ -261,9 +293,9 @@ describe('properties', () => {
         const loose: EnvironmentConfig = JSON.parse(
           JSON.stringify({ formatVersion: 1, flags: {} }),
         );
-        Object.assign(loose.flags, { f: anyFlag });
+        Object.assign(loose.flags, { 'new-checkout': anyFlag });
         const context: Context = Object.assign(Object.create(null), anyContext);
-        expect(() => evaluate(loose, 'f', context)).not.toThrow();
+        expect(() => evaluate(loose, 'new-checkout', context)).not.toThrow();
         expect(() => evaluate(config, 'new-checkout', context)).not.toThrow();
       }),
       { seed: SEED },
