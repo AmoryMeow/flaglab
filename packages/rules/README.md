@@ -11,6 +11,32 @@ The format and the reasons behind it are described in [ADR 0001](../../docs/adr/
 - `bucket(salt, subjectId)`, the bucket from 0 to 9999 of a subject in a rollout, with `BUCKET_COUNT` and `BUCKETING_ALGORITHM`. The algorithm is specified in [ADR 0002](../../docs/adr/0002-bucketing-algorithm.md); SDKs in other languages check their implementation against the vectors in [`fixtures/bucketing.json`](fixtures/bucketing.json).
 - `minFormatVersion(flag, state)`, the lowest format version that can evaluate a flag in one environment. The server stores it in each flag of the configuration, so an older SDK skips only the flags it cannot evaluate.
 
+## Evaluation
+
+`evaluate(config, flagKey, context)` evaluates one flag of an environment's configuration and returns a result with a `reason`; `evaluateFlag(flag, context)` does the same for a flag outside any configuration, such as a draft. The full semantics are in [ADR 0003](../../docs/adr/0003-evaluation-semantics.md).
+
+```ts
+import { evaluate } from '@flaglab/rules';
+
+const result = evaluate(config, 'new-checkout', { userId: String(user.id), country: 'DE' });
+const enabled = 'variant' in result ? result.variant.value : false; // false: the default in your code
+```
+
+| Reason                       | Variant             | Also                             |
+| ---------------------------- | ------------------- | -------------------------------- |
+| `RULE_MATCH`                 | the rule's outcome  | `ruleId`; `bucket` for a rollout |
+| `NO_RULE_MATCH`              | the default outcome | `bucket` for a rollout           |
+| `FLAG_DISABLED`              | the off variant     |                                  |
+| `MISSING_BUCKETING_KEY`      | the off variant     | `ruleId` when a rule matched     |
+| `FLAG_NOT_FOUND`             | —                   |                                  |
+| `UNSUPPORTED_FLAG_FORMAT`    | —                   |                                  |
+| `UNSUPPORTED_FORMAT_VERSION` | —                   |                                  |
+| `MALFORMED_FLAG`             | —                   |                                  |
+
+When there is no variant, use the default from your own code. New reasons may be added in a minor version, so do not treat the list as complete.
+
+**Pass identifiers as strings.** A rollout buckets subjects by `userId`, `accountId` or `deviceId`. A value that is not a string, an empty string or `null` counts as missing and serves the off variant, so pass `String(user.id)` rather than a number. A value is never trimmed.
+
 ## Conditions
 
 A rule's condition is a list of checks on context attributes; all of them must match. How each check behaves is specified in [ADR 0003](../../docs/adr/0003-evaluation-semantics.md):
