@@ -11,6 +11,16 @@ The format and the reasons behind it are described in [ADR 0001](../../docs/adr/
 - `bucket(salt, subjectId)`, the bucket from 0 to 9999 of a subject in a rollout, with `BUCKET_COUNT` and `BUCKETING_ALGORITHM`. The algorithm is specified in [ADR 0002](../../docs/adr/0002-bucketing-algorithm.md); SDKs in other languages check their implementation against the vectors in [`fixtures/bucketing.json`](fixtures/bucketing.json).
 - `minFormatVersion(flag, state)`, the lowest format version that can evaluate a flag in one environment. The server stores it in each flag of the configuration, so an older SDK skips only the flags it cannot evaluate.
 
+## Conditions
+
+A rule's condition is a list of checks on context attributes; all of them must match. How each check behaves is specified in [ADR 0003](../../docs/adr/0003-evaluation-semantics.md):
+
+- An attribute that is absent, `null` or `undefined` is missing. A missing attribute satisfies `notExists` and no other check, `exists` included. An empty string is present.
+- Values are never coerced. An attribute of the wrong type satisfies no check, so `notEquals` and `notIn` are false too: `country: 5` does not match `notEquals "DE"`. Booleans are not numbers.
+- `has` and `hasAny` need a list of strings; a list with any other element has the wrong type.
+- Strings are compared as they are: no trimming, normalisation or case folding.
+- Attributes are read as own properties, so a context without a `toString` attribute never matches one.
+
 ## Example
 
 ```ts
