@@ -40,6 +40,21 @@ const cases: readonly Case[] = [
   },
   { file: 'packages/rules/src/vitest.ts', code: "import { it } from 'vitest';", forbidden: true },
   {
+    file: 'packages/rules/src/property.test.ts',
+    code: "import * as fc from 'fast-check';",
+    forbidden: false,
+  },
+  {
+    file: 'packages/stats/src/fixture.test.ts',
+    code: "import { readFileSync } from 'node:fs';",
+    forbidden: false,
+  },
+  {
+    file: 'packages/rules/src/npm.test.ts',
+    code: "import { z } from 'zod';",
+    forbidden: true,
+  },
+  {
     file: 'packages/rules/src/smoke.test.ts',
     code: "import { it } from 'vitest';",
     forbidden: false,

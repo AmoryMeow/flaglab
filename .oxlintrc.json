@@ -45,8 +45,8 @@
           {
             "patterns": [
               {
-                "group": ["*", "!./**", "!#src/**", "!vitest"],
-                "message": "Tests of rules and stats import only ./ paths, #src/* and vitest."
+                "group": ["*", "!./**", "!#src/**", "!vitest", "!fast-check", "!node:*"],
+                "message": "Tests of rules and stats import only ./ paths, #src/*, vitest, fast-check and Node built-ins."
               }
             ]
           }

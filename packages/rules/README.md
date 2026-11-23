@@ -8,6 +8,7 @@ The format and the reasons behind it are described in [ADR 0001](../../docs/adr/
 
 - Types of the configuration an SDK receives for one environment: `EnvironmentConfig`, `FlagConfig`, `UnsupportedFlagConfig`, and the parts they are made of (`FlagDefinition`, `EnvironmentState`, `Rule`, `Check`, `Outcome`, `Context` and others).
 - `FORMAT_VERSION`, the current version of the format.
+- `bucket(salt, subjectId)`, the bucket from 0 to 9999 of a subject in a rollout, with `BUCKET_COUNT` and `BUCKETING_ALGORITHM`. The algorithm is specified in [ADR 0002](../../docs/adr/0002-bucketing-algorithm.md); SDKs in other languages check their implementation against the vectors in [`fixtures/bucketing.json`](fixtures/bucketing.json).
 - `minFormatVersion(flag, state)`, the lowest format version that can evaluate a flag in one environment. The server stores it in each flag of the configuration, so an older SDK skips only the flags it cannot evaluate.
 
 ## Example
