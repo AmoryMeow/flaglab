@@ -24,7 +24,7 @@ A file holds named `configurations` and a list of `cases`. For each case, take t
 
 A field that does not apply is absent, never `null`.
 
-Cases with a newer `formatVersion` in their configuration test the engine's guard. An SDK client refuses such a configuration when it arrives and keeps the last one it understood, so run these cases against the evaluation function, not the client.
+Cases with a newer `formatVersion` in their configuration test the engine's guard. An SDK client refuses such a configuration when it arrives and keeps the last one it understood, so run these cases against the evaluation function, not the client. The same holds for configurations with a flag that is not an object or whose `minFormatVersion` is not an integer from 1, which `parseEnvelope()` refuses.
 
 Every bucket in a case is also listed in `bucketVectors` of `bucketing.json`, and a test checks this. A case that buckets a new salt and subject first adds them there, with the hash computed by the reference implementations.
 
