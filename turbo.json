@@ -15,9 +15,15 @@
       "dependsOn": ["^build"],
       "outputs": ["coverage/**"]
     },
-    "//#lint:root": {},
-    "//#test:root": {},
-    "//#typecheck:root": {}
+    "//#lint:root": {
+      "dependsOn": ["@flaglab/rules#build", "@flaglab/contracts#build"]
+    },
+    "//#test:root": {
+      "dependsOn": ["@flaglab/rules#build", "@flaglab/contracts#build"]
+    },
+    "//#typecheck:root": {
+      "dependsOn": ["@flaglab/rules#build", "@flaglab/contracts#build"]
+    }
   },
   "globalDependencies": [
     "tsconfig.base.json",
