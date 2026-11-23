@@ -1,0 +1,29 @@
+{
+  "name": "@flaglab/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "imports": {
+    "#src/*.js": {
+      "@flaglab/source": "./src/*.ts",
+      "default": "./dist/*.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@flaglab/rules": "0.0.0",
+    "zod": "^4.6.7"
+  }
+}
