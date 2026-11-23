@@ -10,3 +10,4 @@ Decisions that are hard to reverse — the data model, public APIs, the configur
 | ------------------------------------------------------------------- | -------- |
 | [0001 Flag configuration format](0001-flag-configuration-format.md) | accepted |
 | [0002 Bucketing algorithm](0002-bucketing-algorithm.md)             | accepted |
+| [0003 Evaluation semantics](0003-evaluation-semantics.md)           | accepted |
