@@ -1,11 +1,12 @@
 // The engine checks flags without Zod; this keeps its verdict equal to the contracts schemas.
-import { flagConfigSchema } from '@flaglab/contracts';
-import type { FlagConfig } from '@flaglab/rules';
-import { evaluateFlag, MALFORMED_FLAG } from '@flaglab/rules';
+import { environmentConfigSchema, flagConfigSchema } from '@flaglab/contracts';
+import type { EnvironmentConfig, FlagConfig } from '@flaglab/rules';
+import { evaluate, evaluateFlag, MALFORMED_FLAG } from '@flaglab/rules';
 import * as fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
 import {
   accepted,
+  config,
   isConfiguration,
   rejected,
   validFlag,
@@ -99,5 +100,11 @@ describe('engine and schemas agree', () => {
       }),
       { seed: 20261123, numRuns: 2000 },
     );
+  });
+
+  it('both reject a flag whose key differs from its key in flags (ADR 0004)', () => {
+    const renamed: EnvironmentConfig = JSON.parse(JSON.stringify(config({ checkout: validFlag })));
+    expect(environmentConfigSchema.safeParse(renamed).success).toBe(false);
+    expect(evaluate(renamed, 'checkout', {})).toEqual({ reason: MALFORMED_FLAG });
   });
 });

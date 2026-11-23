@@ -124,5 +124,8 @@ export function evaluate(
   ) {
     return { reason: UNSUPPORTED_FLAG_FORMAT };
   }
-  return isWellFormed(flag) ? evaluateFlag(flag, context) : { reason: MALFORMED_FLAG };
+  if (!isWellFormed(flag) || flag.key !== flagKey) {
+    return { reason: MALFORMED_FLAG };
+  }
+  return evaluateFlag(flag, context);
 }

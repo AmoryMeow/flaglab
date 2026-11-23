@@ -167,8 +167,9 @@ export const rejected: [string, unknown][] = [
     { ...validFlag, defaultOutcome: { ...validFlag.defaultOutcome, salt: '' } },
   ],
   ['minFormatVersion below 1', { ...validFlag, minFormatVersion: 0 }],
-  ['formatVersion below 1', config({ a: validFlag }, 0)],
-  ['formatVersion above FORMAT_VERSION', config({ a: validFlag }, FORMAT_VERSION + 1)],
+  ['formatVersion below 1', config({ 'new-checkout': validFlag }, 0)],
+  ['formatVersion above FORMAT_VERSION', config({ 'new-checkout': validFlag }, FORMAT_VERSION + 1)],
+  ['flag key that differs from its key in flags', config({ checkout: validFlag })],
 ];
 
 export const accepted: [string, unknown][] = [

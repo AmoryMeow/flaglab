@@ -14,4 +14,16 @@ export const environmentConfigSchema = z
     formatVersion: z.int().min(1).max(FORMAT_VERSION),
     flags: z.record(keySchema, z.union([unsupportedFlagConfigSchema, flagConfigSchema])).readonly(),
   })
+  .superRefine(({ flags }, ctx) => {
+    // A flag of a newer format keeps only minFormatVersion here, so its key is not compared (ADR 0004).
+    for (const [key, flag] of Object.entries(flags)) {
+      if ('key' in flag && flag.key !== key) {
+        ctx.addIssue({
+          code: 'custom',
+          path: ['flags', key, 'key'],
+          message: `The flag key ${flag.key} differs from its key in flags`,
+        });
+      }
+    }
+  })
   .readonly() satisfies z.ZodType<EnvironmentConfig>;

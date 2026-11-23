@@ -13,9 +13,10 @@ import {
 
 describe('valid configurations', () => {
   it('accepts boolean and string flags', () => {
-    expect(environmentConfigSchema.safeParse(config({ a: validFlag, b: stringFlag })).success).toBe(
-      true,
-    );
+    expect(
+      environmentConfigSchema.safeParse(config({ 'new-checkout': validFlag, theme: stringFlag }))
+        .success,
+    ).toBe(true);
   });
 
   it('accepts a condition with no checks and a flag with no rules', () => {
@@ -43,20 +44,20 @@ describe('valid configurations', () => {
 
   it('drops unknown fields instead of rejecting them', () => {
     const parsed = environmentConfigSchema.parse({
-      ...config({ a: { ...validFlag, futureField: 1 } }),
+      ...config({ 'new-checkout': { ...validFlag, futureField: 1 } }),
       generatedAt: 'now',
     });
     expect(parsed).not.toHaveProperty('generatedAt');
-    expect(parsed.flags['a']).not.toHaveProperty('futureField');
+    expect(parsed.flags['new-checkout']).not.toHaveProperty('futureField');
   });
 });
 
 describe('unsupported flags', () => {
   it('accepts a flag from a newer format version, checking only minFormatVersion', () => {
-    const newer = { minFormatVersion: FORMAT_VERSION + 1, type: 'json', anything: [1, 2] };
-    const parsed = environmentConfigSchema.parse(config({ a: newer, b: validFlag }));
+    const newer = { minFormatVersion: FORMAT_VERSION + 1, type: 'json', key: 'other' };
+    const parsed = environmentConfigSchema.parse(config({ a: newer, 'new-checkout': validFlag }));
     expect(parsed.flags['a']).toEqual({ minFormatVersion: FORMAT_VERSION + 1 });
-    expect(parsed.flags['b']).toHaveProperty('type', 'boolean');
+    expect(parsed.flags['new-checkout']).toHaveProperty('type', 'boolean');
   });
 
   it('does not treat a full flag of the current version as unsupported', () => {
