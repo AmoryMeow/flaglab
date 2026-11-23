@@ -11,6 +11,10 @@ The configuration format is described in [ADR 0001](../../docs/adr/0001-flag-con
 - `checkSchema`, `conditionSchema`, `outcomeSchema`, `keySchema`, `attributeNameSchema`: the parts.
 - `FORMAT_VERSION`: the highest format version these schemas accept.
 
+## Envelope
+
+`@flaglab/contracts/envelope` exports `parseEnvelope()`, which reads only the format version and each flag's `minFormatVersion`. It tells a configuration in a newer format (`newerFormat`: keep the last configuration you understood) from an invalid one (`invalid`), and keeps every other field for evaluation. It has no dependencies, not even Zod, so SDKs bundle only this check (under 0.5 KB min+gzip); a lint rule keeps it that way. The server validates the full configuration with the schemas above before publishing.
+
 Unknown fields are dropped rather than rejected, so a field added in a later version does not make older SDKs reject the configuration.
 
 ## Example
