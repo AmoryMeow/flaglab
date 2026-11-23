@@ -134,6 +134,18 @@ describe('reasons', () => {
   });
 });
 
+describe('the served variant', () => {
+  it('holds only the key and the value, whatever else the variant carries', () => {
+    const variants = [{ key: 'on', value: true, note: 'x' }, flag.variants[1]];
+    const extra = configOf({ 'new-checkout': { ...flag, variants } });
+    expect(evaluate(extra, 'new-checkout', { country: 'DE' })).toStrictEqual({
+      reason: 'RULE_MATCH',
+      variant: on,
+      ruleId: 'r1',
+    });
+  });
+});
+
 describe('order of checks', () => {
   it('formatVersion comes before the flag key', () => {
     expect(evaluate(configOf({}, 2), 'missing', {})).toEqual({

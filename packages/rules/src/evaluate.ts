@@ -28,7 +28,10 @@ function readBucketingKey(context: Context, key: BucketingKey): string | undefin
 export function findVariant(flag: FlagConfig, key: string): ServedVariant {
   for (const variant of flag.variants) {
     if (variant.key === key) {
-      return variant;
+      // Other fields of the variant are not part of the result (ADR 0003). The two identical
+      // branches let TypeScript narrow the value to Variant<boolean> or Variant<string>.
+      const { value } = variant;
+      return typeof value === 'boolean' ? { key, value } : { key, value };
     }
   }
   throw new Error(`Variant ${key} is not declared; isWellFormed() should have caught it`);
