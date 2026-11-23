@@ -98,7 +98,7 @@ A change is done when all of the following hold:
 - `strict: true` everywhere, plus `noUncheckedIndexedAccess` and `exactOptionalPropertyTypes`.
 - No `any`. Use `unknown` and narrow it. The rare justified exception carries an inline comment explaining why.
 - No non-null assertions (`!`) without a comment proving the value exists.
-- Validate data at every trust boundary (HTTP input, environment, imported files, SDK payloads) with the Zod schemas in `packages/contracts`. Inside the boundary, trust the types.
+- Validate data at every trust boundary (HTTP input, environment, imported files) with the Zod schemas in `packages/contracts`. SDKs check only the envelope of the flag configuration, with `parseEnvelope()` from `@flaglab/contracts/envelope`, which has no dependencies and keeps SDK bundles small; the server validates the full configuration before publishing. Inside the boundary, trust the types.
 - Prefer pure functions and explicit dependencies over hidden module state.
 
 ### Package boundaries

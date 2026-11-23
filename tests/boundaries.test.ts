@@ -75,6 +75,11 @@ const cases: readonly Case[] = [
     code: "import { x } from '@flaglab/server';",
     forbidden: true,
   },
+  {
+    file: 'packages/contracts/src/envelope.ts',
+    code: "import { z } from 'zod/mini';",
+    forbidden: true,
+  },
 
   {
     file: 'packages/sdk-js/src/rules.ts',

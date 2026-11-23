@@ -93,6 +93,22 @@
       }
     },
     {
+      "files": ["packages/contracts/src/envelope.ts"],
+      "rules": {
+        "typescript/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": ["*", "!#src/format-version.js"],
+                "message": "The envelope imports only the format version: SDKs bundle it, and any library would exceed their size budget."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["packages/ui/src/**"],
       "rules": {
         "typescript/no-restricted-imports": [
