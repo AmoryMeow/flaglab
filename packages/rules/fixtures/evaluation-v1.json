@@ -267,6 +267,604 @@
           }
         }
       }
+    },
+    "malformed": {
+      "formatVersion": 1,
+      "flags": {
+        "7": {
+          "key": 7,
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "Upper-Case": {
+          "key": "Upper-Case",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+          "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "prototype": {
+          "key": "prototype",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "constructor": {
+          "key": "constructor",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "off-variant-format": {
+          "key": "off-variant-format",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "Off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "missing-off-variant": {
+          "key": "missing-off-variant",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "unknown-type": {
+          "key": "unknown-type",
+          "type": "json",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "missing-type": {
+          "key": "missing-type",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "empty-salt": {
+          "key": "empty-salt",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "numeric-salt": {
+          "key": "numeric-salt",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": 7,
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "string-enabled": {
+          "key": "string-enabled",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": "true",
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "missing-enabled": {
+          "key": "missing-enabled",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "zero-min-format-version": {
+          "key": "zero-min-format-version",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 0,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "fractional-min-format-version": {
+          "key": "fractional-min-format-version",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 0.5,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "fractional-min-format-version-above-1": {
+          "key": "fractional-min-format-version-above-1",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1.5,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "missing-min-format-version": {
+          "key": "missing-min-format-version",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "rules-object": {
+          "key": "rules-object",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": {},
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "missing-rules": {
+          "key": "missing-rules",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "missing-default-outcome": {
+          "key": "missing-default-outcome",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": []
+        },
+        "variants-object": {
+          "key": "variants-object",
+          "type": "boolean",
+          "variants": {},
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "missing-variants": {
+          "key": "missing-variants",
+          "type": "boolean",
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "variant-string": {
+          "key": "variant-string",
+          "type": "string",
+          "variants": [
+            "x",
+            { "key": "light", "value": "light" },
+            { "key": "dark", "value": "dark" }
+          ],
+          "offVariant": "light",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "light" }
+        },
+        "variant-key-format": {
+          "key": "variant-key-format",
+          "type": "boolean",
+          "variants": [
+            { "key": "On", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "variant-key-reserved": {
+          "key": "variant-key-reserved",
+          "type": "boolean",
+          "variants": [
+            { "key": "constructor", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "variant-value-type": {
+          "key": "variant-value-type",
+          "type": "string",
+          "variants": [
+            { "key": "light", "value": "light" },
+            { "key": "dark", "value": 1 }
+          ],
+          "offVariant": "light",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "light" }
+        },
+        "duplicate-variant-keys": {
+          "key": "duplicate-variant-keys",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "on", "value": false }
+          ],
+          "offVariant": "on",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "duplicate-variant-values": {
+          "key": "duplicate-variant-values",
+          "type": "string",
+          "variants": [
+            { "key": "light", "value": "x" },
+            { "key": "dark", "value": "x" }
+          ],
+          "offVariant": "light",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "light" }
+        },
+        "one-boolean-variant": {
+          "key": "one-boolean-variant",
+          "type": "boolean",
+          "variants": [{ "key": "off", "value": false }],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "one-string-variant": {
+          "key": "one-string-variant",
+          "type": "string",
+          "variants": [{ "key": "light", "value": "light" }],
+          "offVariant": "light",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "light" }
+        },
+        "undeclared-off-variant": {
+          "key": "undeclared-off-variant",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "maybe",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "rule-string": {
+          "key": "rule-string",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": ["r1"],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "empty-rule-id": {
+          "key": "empty-rule-id",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            { "id": "", "condition": [], "outcome": { "kind": "variant", "variant": "on" } }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "numeric-rule-id": {
+          "key": "numeric-rule-id",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            { "id": 1, "condition": [], "outcome": { "kind": "variant", "variant": "on" } }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "duplicate-rule-ids": {
+          "key": "duplicate-rule-ids",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            { "id": "r1", "condition": [], "outcome": { "kind": "variant", "variant": "on" } },
+            { "id": "r1", "condition": [], "outcome": { "kind": "variant", "variant": "on" } }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "condition-object": {
+          "key": "condition-object",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            { "id": "r1", "condition": {}, "outcome": { "kind": "variant", "variant": "on" } }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "missing-condition": {
+          "key": "missing-condition",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [{ "id": "r1", "outcome": { "kind": "variant", "variant": "on" } }],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "missing-outcome": {
+          "key": "missing-outcome",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [{ "id": "r1", "condition": [] }],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa": {
+          "key": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "off-variant-true": {
+          "key": "off-variant-true",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "on",
+          "salt": "a1b2c3",
+          "enabled": false,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "no-rules": {
+          "key": "no-rules",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "min-format-version-2-0": {
+          "key": "min-format-version-2-0",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 2.0,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "theme": {
+          "key": "theme",
+          "type": "string",
+          "variants": [
+            { "key": "light", "value": "light" },
+            { "key": "dark", "value": "dark" }
+          ],
+          "offVariant": "light",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": { "kind": "variant", "variant": "dark" }
+        }
+      }
     }
   },
   "cases": [
@@ -460,6 +1058,307 @@
         "variant": { "key": "off", "value": false },
         "bucket": 8283
       }
+    },
+    {
+      "name": "a key that is not in the key format",
+      "configuration": "malformed",
+      "flagKey": "Upper-Case",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a key longer than 64 characters",
+      "configuration": "malformed",
+      "flagKey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "the reserved key prototype",
+      "configuration": "malformed",
+      "flagKey": "prototype",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "the reserved key constructor, present in flags",
+      "configuration": "malformed",
+      "flagKey": "constructor",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a key that is not a string",
+      "configuration": "malformed",
+      "flagKey": "7",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "an off variant that is not in the key format",
+      "configuration": "malformed",
+      "flagKey": "off-variant-format",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "no off variant",
+      "configuration": "malformed",
+      "flagKey": "missing-off-variant",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a type other than boolean and string",
+      "configuration": "malformed",
+      "flagKey": "unknown-type",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "no type",
+      "configuration": "malformed",
+      "flagKey": "missing-type",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "an empty salt",
+      "configuration": "malformed",
+      "flagKey": "empty-salt",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a salt that is not a string",
+      "configuration": "malformed",
+      "flagKey": "numeric-salt",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "enabled that is not a boolean",
+      "configuration": "malformed",
+      "flagKey": "string-enabled",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "no enabled",
+      "configuration": "malformed",
+      "flagKey": "missing-enabled",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a minFormatVersion of 0",
+      "configuration": "malformed",
+      "flagKey": "zero-min-format-version",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a minFormatVersion of 0.5, below 1 and not an integer",
+      "configuration": "malformed",
+      "flagKey": "fractional-min-format-version",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a minFormatVersion of 1.5, not an integer although above version 1 (ADR 0005)",
+      "configuration": "malformed",
+      "flagKey": "fractional-min-format-version-above-1",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "no minFormatVersion",
+      "configuration": "malformed",
+      "flagKey": "missing-min-format-version",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "rules that are not a list",
+      "configuration": "malformed",
+      "flagKey": "rules-object",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "no rules",
+      "configuration": "malformed",
+      "flagKey": "missing-rules",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "no default outcome",
+      "configuration": "malformed",
+      "flagKey": "missing-default-outcome",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "variants that are not a list",
+      "configuration": "malformed",
+      "flagKey": "variants-object",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "no variants",
+      "configuration": "malformed",
+      "flagKey": "missing-variants",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a variant that is not an object",
+      "configuration": "malformed",
+      "flagKey": "variant-string",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a variant key that is not in the key format",
+      "configuration": "malformed",
+      "flagKey": "variant-key-format",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "the reserved variant key constructor",
+      "configuration": "malformed",
+      "flagKey": "variant-key-reserved",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a variant value of the wrong type",
+      "configuration": "malformed",
+      "flagKey": "variant-value-type",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "two variants with the same key",
+      "configuration": "malformed",
+      "flagKey": "duplicate-variant-keys",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "two variants with the same value",
+      "configuration": "malformed",
+      "flagKey": "duplicate-variant-values",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a boolean flag with one variant",
+      "configuration": "malformed",
+      "flagKey": "one-boolean-variant",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a string flag with one variant",
+      "configuration": "malformed",
+      "flagKey": "one-string-variant",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "an off variant that is not declared",
+      "configuration": "malformed",
+      "flagKey": "undeclared-off-variant",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a rule that is not an object",
+      "configuration": "malformed",
+      "flagKey": "rule-string",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "an empty rule id",
+      "configuration": "malformed",
+      "flagKey": "empty-rule-id",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a rule id that is not a string",
+      "configuration": "malformed",
+      "flagKey": "numeric-rule-id",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "two rules with the same id",
+      "configuration": "malformed",
+      "flagKey": "duplicate-rule-ids",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a condition that is not a list",
+      "configuration": "malformed",
+      "flagKey": "condition-object",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a rule with no condition",
+      "configuration": "malformed",
+      "flagKey": "missing-condition",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a rule with no outcome",
+      "configuration": "malformed",
+      "flagKey": "missing-outcome",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
+      "name": "a key of 64 characters is accepted",
+      "configuration": "malformed",
+      "flagKey": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "context": {},
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "on", "value": true } }
+    },
+    {
+      "name": "a boolean flag whose off variant is true is accepted",
+      "configuration": "malformed",
+      "flagKey": "off-variant-true",
+      "context": {},
+      "expected": { "reason": "FLAG_DISABLED", "variant": { "key": "on", "value": true } }
+    },
+    {
+      "name": "a minFormatVersion written 2.0 is the integer 2 (ADR 0005)",
+      "configuration": "malformed",
+      "flagKey": "min-format-version-2-0",
+      "context": {},
+      "expected": { "reason": "UNSUPPORTED_FLAG_FORMAT" }
+    },
+    {
+      "name": "a flag with no rules is accepted",
+      "configuration": "malformed",
+      "flagKey": "no-rules",
+      "context": {},
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "on", "value": true } }
+    },
+    {
+      "name": "a string flag serves a string variant",
+      "configuration": "malformed",
+      "flagKey": "theme",
+      "context": {},
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "dark", "value": "dark" } }
     }
   ]
 }
