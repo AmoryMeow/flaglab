@@ -15,7 +15,7 @@ For each hash vector, hash `input` and compare the result with `hash`; for each 
 
 Each file is complete for one supported format version: an SDK that supports format version N runs `evaluation-vN.json` and no other. The files of earlier versions never change; each is the frozen specification of evaluation for its version. A new format version adds a new file, which starts as a copy of the previous one.
 
-A file holds named `configurations` and a list of `cases`. For each case, take the configuration it names, evaluate the flag `flagKey` for `context` as [ADR 0003](../../../docs/adr/0003-evaluation-semantics.md) and [ADR 0004](../../../docs/adr/0004-flag-key-in-configuration.md) specify, and compare the whole result with `expected`:
+A file holds named `configurations` and a list of `cases`. For each case, take the configuration it names, evaluate the flag `flagKey` for `context` as [ADR 0003](../../../docs/adr/0003-evaluation-semantics.md), [ADR 0004](../../../docs/adr/0004-flag-key-in-configuration.md) and [ADR 0005](../../../docs/adr/0005-min-format-version-check.md) specify, and compare the whole result with `expected`:
 
 - `reason`: the reason's name;
 - `variant`: the served variant's `key` and `value`, and nothing else;

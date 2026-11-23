@@ -13,7 +13,7 @@ The format and the reasons behind it are described in [ADR 0001](../../docs/adr/
 
 ## Evaluation
 
-`evaluate(config, flagKey, context)` evaluates one flag of an environment's configuration and returns a result with a `reason`; `evaluateFlag(flag, context)` does the same for a flag outside any configuration, such as a draft. The full semantics are in [ADR 0003](../../docs/adr/0003-evaluation-semantics.md); a flag whose `key` differs from its key in the configuration is malformed ([ADR 0004](../../docs/adr/0004-flag-key-in-configuration.md)). SDKs in other languages check their evaluation against the shared cases in [`fixtures`](fixtures/README.md).
+`evaluate(config, flagKey, context)` evaluates one flag of an environment's configuration and returns a result with a `reason`; `evaluateFlag(flag, context)` does the same for a flag outside any configuration, such as a draft. The full semantics are in [ADR 0003](../../docs/adr/0003-evaluation-semantics.md); a flag whose `key` differs from its key in the configuration is malformed ([ADR 0004](../../docs/adr/0004-flag-key-in-configuration.md)), and so is one whose `minFormatVersion` is not an integer from 1, whatever its value ([ADR 0005](../../docs/adr/0005-min-format-version-check.md)). SDKs in other languages check their evaluation against the shared cases in [`fixtures`](fixtures/README.md).
 
 ```ts
 import { evaluate } from '@flaglab/rules';

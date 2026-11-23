@@ -183,6 +183,13 @@ describe('order of checks', () => {
     });
   });
 
+  it('a minFormatVersion that is not an integer from 1 is malformed on either side of the supported version (ADR 0005)', () => {
+    for (const minFormatVersion of [0.5, 1.5, 2.5, 0, -1]) {
+      const invalid = configOf({ 'new-checkout': { ...flag, minFormatVersion } });
+      expect(evaluate(invalid, 'new-checkout', {})).toEqual({ reason: 'MALFORMED_FLAG' });
+    }
+  });
+
   it('minFormatVersion comes before the key check', () => {
     const newer = configOf({ checkout: { ...flag, minFormatVersion: 2 } });
     expect(evaluate(newer, 'checkout', {})).toEqual({ reason: 'UNSUPPORTED_FLAG_FORMAT' });
