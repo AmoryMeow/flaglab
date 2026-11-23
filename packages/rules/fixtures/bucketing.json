@@ -1,0 +1,157 @@
+{
+  "description": "Known-answer vectors for bucketing algorithm 1 (docs/adr/0002-bucketing-algorithm.md). bucket = MurmurHash3_x86_32(UTF-8(salt + \":\" + subjectId), seed 0) read as unsigned, mod 10000; a lone surrogate is encoded as U+FFFD. `hash` is the 32-bit hash, included so an implementation can tell whether it diverges in hashing or in the final step.",
+  "algorithm": 1,
+  "sources": ["Python mmh3 5.3.1 (signed=False)", "murmurhash3js-revisited 3.0.0 (npm)"],
+  "hashVectors": [
+    {
+      "input": "",
+      "hash": 0
+    },
+    {
+      "input": "a",
+      "hash": 1009084850
+    },
+    {
+      "input": "ab",
+      "hash": 2613040991
+    },
+    {
+      "input": "abc",
+      "hash": 3017643002
+    },
+    {
+      "input": "abcd",
+      "hash": 1139631978
+    },
+    {
+      "input": "abcde",
+      "hash": 3902511862
+    },
+    {
+      "input": "Hello, world!",
+      "hash": 3224780355
+    },
+    {
+      "input": "привет",
+      "hash": 993413998
+    },
+    {
+      "input": "日本",
+      "hash": 3302619458
+    },
+    {
+      "input": "🚀",
+      "hash": 2137479269
+    },
+    {
+      "input": "ab🚀",
+      "hash": 1089601934
+    },
+    {
+      "input": "x\ud800y",
+      "hash": 3950127000
+    },
+    {
+      "input": "The quick brown fox jumps over the lazy dog",
+      "hash": 776992547
+    }
+  ],
+  "bucketVectors": [
+    {
+      "salt": "a1b2c3",
+      "subjectId": "u_123",
+      "hash": 2872858283,
+      "bucket": 8283
+    },
+    {
+      "salt": "",
+      "subjectId": "",
+      "hash": 723937430,
+      "bucket": 7430
+    },
+    {
+      "salt": "new-checkout",
+      "subjectId": "user-42",
+      "hash": 1499260774,
+      "bucket": 774
+    },
+    {
+      "salt": "s",
+      "subjectId": "Zoë",
+      "hash": 2710864171,
+      "bucket": 4171
+    },
+    {
+      "salt": "exp_7f3k",
+      "subjectId": "Ünïcödé",
+      "hash": 622188389,
+      "bucket": 8389
+    },
+    {
+      "salt": "salt",
+      "subjectId": "😀😃",
+      "hash": 2830929877,
+      "bucket": 9877
+    },
+    {
+      "salt": "s",
+      "subjectId": "lone\udc00",
+      "hash": 342017539,
+      "bucket": 7539
+    },
+    {
+      "salt": "a:b",
+      "subjectId": "c",
+      "hash": 1815718997,
+      "bucket": 8997
+    },
+    {
+      "salt": "a",
+      "subjectId": "b:c",
+      "hash": 1815718997,
+      "bucket": 8997
+    },
+    {
+      "salt": "theme",
+      "subjectId": "device-9f86d081",
+      "hash": 215863614,
+      "bucket": 3614
+    },
+    {
+      "salt": "rollout",
+      "subjectId": "acct-0001",
+      "hash": 2054458667,
+      "bucket": 8667
+    },
+    {
+      "salt": "rollout",
+      "subjectId": "acct-0002",
+      "hash": 1623239245,
+      "bucket": 9245
+    },
+    {
+      "salt": "rollout",
+      "subjectId": "acct-0003",
+      "hash": 1356343445,
+      "bucket": 3445
+    },
+    {
+      "salt": "rollout",
+      "subjectId": "acct-0004",
+      "hash": 1678535869,
+      "bucket": 5869
+    },
+    {
+      "salt": "rollout",
+      "subjectId": "acct-0005",
+      "hash": 2889155599,
+      "bucket": 5599
+    },
+    {
+      "salt": "rollout",
+      "subjectId": "acct-0006",
+      "hash": 1786536475,
+      "bucket": 6475
+    }
+  ]
+}

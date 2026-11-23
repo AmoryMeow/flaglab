@@ -1,3 +1,4 @@
+export { bucket, BUCKET_COUNT, BUCKETING_ALGORITHM } from '#src/bucket.js';
 export type { Check, Condition, Operator } from '#src/condition.js';
 export type { EnvironmentConfig, FlagConfig, UnsupportedFlagConfig } from '#src/config.js';
 export type { AttributeValue, Context } from '#src/context.js';
