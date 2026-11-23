@@ -949,6 +949,26 @@
           ],
           "defaultOutcome": { "kind": "variant", "variant": "on" }
         },
+        "attribute-constructor": {
+          "key": "attribute-constructor",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "constructor", "operator": "equals", "value": "DE" }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
         "attribute-long": {
           "key": "attribute-long",
           "type": "boolean",
@@ -1980,6 +2000,761 @@
           }
         }
       }
+    },
+    "operators": {
+      "formatVersion": 1,
+      "flags": {
+        "equals-string": {
+          "key": "equals-string",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "country", "operator": "equals", "value": "DE" }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "equals-number": {
+          "key": "equals-number",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "age", "operator": "equals", "value": 1 }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "equals-boolean": {
+          "key": "equals-boolean",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "beta", "operator": "equals", "value": true }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "equals-large": {
+          "key": "equals-large",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "id", "operator": "equals", "value": 9007199254740993 }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "equals-accent": {
+          "key": "equals-accent",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "name", "operator": "equals", "value": "caf\u00e9" }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "not-equals": {
+          "key": "not-equals",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "country", "operator": "notEquals", "value": "DE" }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "in-strings": {
+          "key": "in-strings",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "country", "operator": "in", "value": ["DE", "FR"] }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "in-numbers": {
+          "key": "in-numbers",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "tier", "operator": "in", "value": [1, 2] }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "not-in": {
+          "key": "not-in",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "country", "operator": "notIn", "value": ["DE"] }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "not-in-numbers": {
+          "key": "not-in-numbers",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "tier", "operator": "notIn", "value": [1, 2] }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "contains": {
+          "key": "contains",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "plan", "operator": "contains", "value": "beta" }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "starts-with": {
+          "key": "starts-with",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "plan", "operator": "startsWith", "value": "pro" }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "lt": {
+          "key": "lt",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "age", "operator": "lt", "value": 18 }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "lte": {
+          "key": "lte",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "age", "operator": "lte", "value": 18 }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "gt": {
+          "key": "gt",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "age", "operator": "gt", "value": 18 }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "gte": {
+          "key": "gte",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "age", "operator": "gte", "value": 18 }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "has": {
+          "key": "has",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "roles", "operator": "has", "value": "admin" }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "has-any": {
+          "key": "has-any",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [
+                { "attribute": "roles", "operator": "hasAny", "value": ["admin", "owner"] }
+              ],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "exists": {
+          "key": "exists",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "country", "operator": "exists" }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "not-exists": {
+          "key": "not-exists",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "country", "operator": "notExists" }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "exists-to-string": {
+          "key": "exists-to-string",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "toString", "operator": "exists" }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "exists-has-own-property": {
+          "key": "exists-has-own-property",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "hasOwnProperty", "operator": "exists" }],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "empty-condition": {
+          "key": "empty-condition",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            { "id": "r1", "condition": [], "outcome": { "kind": "variant", "variant": "on" } }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        },
+        "two-checks": {
+          "key": "two-checks",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [
+                { "attribute": "country", "operator": "equals", "value": "DE" },
+                { "attribute": "age", "operator": "gte", "value": 18 }
+              ],
+              "outcome": { "kind": "variant", "variant": "on" }
+            }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "off" }
+        }
+      }
+    },
+    "rules": {
+      "formatVersion": 1,
+      "flags": {
+        "first-match": {
+          "key": "first-match",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [{ "attribute": "country", "operator": "exists" }],
+              "outcome": { "kind": "variant", "variant": "off" }
+            },
+            { "id": "r2", "condition": [], "outcome": { "kind": "variant", "variant": "on" } }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "rule-rollout": {
+          "key": "rule-rollout",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [
+            {
+              "id": "r1",
+              "condition": [],
+              "outcome": {
+                "kind": "rollout",
+                "bucketingKey": "userId",
+                "splits": [
+                  { "variant": "on", "weight": 1000 },
+                  { "variant": "off", "weight": 9000 }
+                ]
+              }
+            },
+            { "id": "r2", "condition": [], "outcome": { "kind": "variant", "variant": "on" } }
+          ],
+          "defaultOutcome": { "kind": "variant", "variant": "on" }
+        },
+        "last-bucket-of-first": {
+          "key": "last-bucket-of-first",
+          "type": "string",
+          "variants": [
+            { "key": "light", "value": "light" },
+            { "key": "dark", "value": "dark" },
+            { "key": "blue", "value": "blue" }
+          ],
+          "offVariant": "light",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": {
+            "kind": "rollout",
+            "bucketingKey": "userId",
+            "splits": [
+              { "variant": "light", "weight": 8284 },
+              { "variant": "dark", "weight": 1716 }
+            ]
+          }
+        },
+        "first-bucket-of-second": {
+          "key": "first-bucket-of-second",
+          "type": "string",
+          "variants": [
+            { "key": "light", "value": "light" },
+            { "key": "dark", "value": "dark" },
+            { "key": "blue", "value": "blue" }
+          ],
+          "offVariant": "light",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": {
+            "kind": "rollout",
+            "bucketingKey": "userId",
+            "splits": [
+              { "variant": "light", "weight": 8283 },
+              { "variant": "dark", "weight": 1717 }
+            ]
+          }
+        },
+        "zero-weight": {
+          "key": "zero-weight",
+          "type": "string",
+          "variants": [
+            { "key": "light", "value": "light" },
+            { "key": "dark", "value": "dark" },
+            { "key": "blue", "value": "blue" }
+          ],
+          "offVariant": "light",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": {
+            "kind": "rollout",
+            "bucketingKey": "userId",
+            "splits": [
+              { "variant": "light", "weight": 8283 },
+              { "variant": "dark", "weight": 0 },
+              { "variant": "blue", "weight": 1717 }
+            ]
+          }
+        },
+        "on-first": {
+          "key": "on-first",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": {
+            "kind": "rollout",
+            "bucketingKey": "userId",
+            "splits": [
+              { "variant": "on", "weight": 5000 },
+              { "variant": "off", "weight": 5000 }
+            ]
+          }
+        },
+        "off-first": {
+          "key": "off-first",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": {
+            "kind": "rollout",
+            "bucketingKey": "userId",
+            "splits": [
+              { "variant": "off", "weight": 5000 },
+              { "variant": "on", "weight": 5000 }
+            ]
+          }
+        },
+        "flag-salt": {
+          "key": "flag-salt",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": {
+            "kind": "rollout",
+            "bucketingKey": "userId",
+            "splits": [
+              { "variant": "on", "weight": 8000 },
+              { "variant": "off", "weight": 2000 }
+            ]
+          }
+        },
+        "rollout-salt": {
+          "key": "rollout-salt",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": {
+            "kind": "rollout",
+            "bucketingKey": "userId",
+            "splits": [
+              { "variant": "on", "weight": 8000 },
+              { "variant": "off", "weight": 2000 }
+            ],
+            "salt": "experiment-7"
+          }
+        },
+        "by-user": {
+          "key": "by-user",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "a1b2c3",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": {
+            "kind": "rollout",
+            "bucketingKey": "userId",
+            "splits": [
+              { "variant": "on", "weight": 1000 },
+              { "variant": "off", "weight": 9000 }
+            ]
+          }
+        },
+        "by-account": {
+          "key": "by-account",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "rollout",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": {
+            "kind": "rollout",
+            "bucketingKey": "accountId",
+            "splits": [
+              { "variant": "on", "weight": 5000 },
+              { "variant": "off", "weight": 5000 }
+            ]
+          }
+        },
+        "by-device": {
+          "key": "by-device",
+          "type": "boolean",
+          "variants": [
+            { "key": "on", "value": true },
+            { "key": "off", "value": false }
+          ],
+          "offVariant": "off",
+          "salt": "theme",
+          "enabled": true,
+          "minFormatVersion": 1,
+          "rules": [],
+          "defaultOutcome": {
+            "kind": "rollout",
+            "bucketingKey": "deviceId",
+            "splits": [
+              { "variant": "on", "weight": 5000 },
+              { "variant": "off", "weight": 5000 }
+            ]
+          }
+        }
+      }
     }
   },
   "cases": [
@@ -2504,6 +3279,13 @@
       "expected": { "reason": "MALFORMED_FLAG" }
     },
     {
+      "name": "the reserved attribute name constructor",
+      "configuration": "malformed-checks",
+      "flagKey": "attribute-constructor",
+      "context": {},
+      "expected": { "reason": "MALFORMED_FLAG" }
+    },
+    {
       "name": "an attribute name longer than 64 characters",
       "configuration": "malformed-checks",
       "flagKey": "attribute-long",
@@ -2861,6 +3643,899 @@
         "reason": "NO_RULE_MATCH",
         "variant": { "key": "off", "value": false },
         "bucket": 8283
+      }
+    },
+    {
+      "name": "equals: the same string",
+      "configuration": "operators",
+      "flagKey": "equals-string",
+      "context": { "country": "DE" },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "equals: another string",
+      "configuration": "operators",
+      "flagKey": "equals-string",
+      "context": { "country": "FR" },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "equals: strings are not case-folded",
+      "configuration": "operators",
+      "flagKey": "equals-string",
+      "context": { "country": "de" },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "equals: a missing attribute",
+      "configuration": "operators",
+      "flagKey": "equals-string",
+      "context": {},
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "equals: a null attribute is missing",
+      "configuration": "operators",
+      "flagKey": "equals-string",
+      "context": { "country": null },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "equals: a number against a string",
+      "configuration": "operators",
+      "flagKey": "equals-string",
+      "context": { "country": 5 },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "equals: 1 against 1",
+      "configuration": "operators",
+      "flagKey": "equals-number",
+      "context": { "age": 1 },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "equals: 1.0 is the same double as 1",
+      "configuration": "operators",
+      "flagKey": "equals-number",
+      "context": { "age": 1.0 },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "equals: true is not the number 1",
+      "configuration": "operators",
+      "flagKey": "equals-number",
+      "context": { "age": true },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "equals: the string \"1\" is not the number 1",
+      "configuration": "operators",
+      "flagKey": "equals-number",
+      "context": { "age": "1" },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "equals: true against true",
+      "configuration": "operators",
+      "flagKey": "equals-boolean",
+      "context": { "beta": true },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "equals: 1 is not the boolean true",
+      "configuration": "operators",
+      "flagKey": "equals-boolean",
+      "context": { "beta": 1 },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "equals: the string \"true\" is not the boolean true",
+      "configuration": "operators",
+      "flagKey": "equals-boolean",
+      "context": { "beta": "true" },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "equals: integers above 2^53 compare as doubles",
+      "configuration": "operators",
+      "flagKey": "equals-large",
+      "context": { "id": 9007199254740992 },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "equals: the next double above 2^53 is not equal",
+      "configuration": "operators",
+      "flagKey": "equals-large",
+      "context": { "id": 9007199254740994 },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "equals: NFC against NFD is not equal (no normalisation)",
+      "configuration": "operators",
+      "flagKey": "equals-accent",
+      "context": { "name": "cafe\u0301" },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "equals: NFC against NFC",
+      "configuration": "operators",
+      "flagKey": "equals-accent",
+      "context": { "name": "caf\u00e9" },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "not equals: another string",
+      "configuration": "operators",
+      "flagKey": "not-equals",
+      "context": { "country": "FR" },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "not equals: the same string",
+      "configuration": "operators",
+      "flagKey": "not-equals",
+      "context": { "country": "DE" },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "not equals: a missing attribute",
+      "configuration": "operators",
+      "flagKey": "not-equals",
+      "context": {},
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "not equals: a null attribute",
+      "configuration": "operators",
+      "flagKey": "not-equals",
+      "context": { "country": null },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "not equals: a wrong type does not match",
+      "configuration": "operators",
+      "flagKey": "not-equals",
+      "context": { "country": 5 },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "in: a listed string",
+      "configuration": "operators",
+      "flagKey": "in-strings",
+      "context": { "country": "FR" },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "in: a string not listed",
+      "configuration": "operators",
+      "flagKey": "in-strings",
+      "context": { "country": "IT" },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "in: a missing attribute",
+      "configuration": "operators",
+      "flagKey": "in-strings",
+      "context": {},
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "in: a number against a list of strings",
+      "configuration": "operators",
+      "flagKey": "in-strings",
+      "context": { "country": 5 },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "in: a listed number",
+      "configuration": "operators",
+      "flagKey": "in-numbers",
+      "context": { "tier": 2 },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "in: a number not listed",
+      "configuration": "operators",
+      "flagKey": "in-numbers",
+      "context": { "tier": 3 },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "in: a string against a list of numbers",
+      "configuration": "operators",
+      "flagKey": "in-numbers",
+      "context": { "tier": "2" },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "not in: a string not listed",
+      "configuration": "operators",
+      "flagKey": "not-in",
+      "context": { "country": "FR" },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "not in: a listed string",
+      "configuration": "operators",
+      "flagKey": "not-in",
+      "context": { "country": "DE" },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "not in: a missing attribute",
+      "configuration": "operators",
+      "flagKey": "not-in",
+      "context": {},
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "not in: a wrong type does not match",
+      "configuration": "operators",
+      "flagKey": "not-in",
+      "context": { "country": 5 },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "not in: a number not listed",
+      "configuration": "operators",
+      "flagKey": "not-in-numbers",
+      "context": { "tier": 3 },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "not in: a listed number",
+      "configuration": "operators",
+      "flagKey": "not-in-numbers",
+      "context": { "tier": 1 },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "not in: a string against a list of numbers",
+      "configuration": "operators",
+      "flagKey": "not-in-numbers",
+      "context": { "tier": "3" },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "contains: a string that contains the value",
+      "configuration": "operators",
+      "flagKey": "contains",
+      "context": { "plan": "pro-beta" },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "contains: a string that does not",
+      "configuration": "operators",
+      "flagKey": "contains",
+      "context": { "plan": "pro" },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "contains: strings are not case-folded",
+      "configuration": "operators",
+      "flagKey": "contains",
+      "context": { "plan": "PRO-BETA" },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "contains: a list is not a string",
+      "configuration": "operators",
+      "flagKey": "contains",
+      "context": { "plan": ["beta"] },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "contains: a missing attribute",
+      "configuration": "operators",
+      "flagKey": "contains",
+      "context": {},
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "starts with: a string that starts with the value",
+      "configuration": "operators",
+      "flagKey": "starts-with",
+      "context": { "plan": "pro-beta" },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "starts with: a string that does not",
+      "configuration": "operators",
+      "flagKey": "starts-with",
+      "context": { "plan": "basic-pro" },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "starts with: strings are not case-folded",
+      "configuration": "operators",
+      "flagKey": "starts-with",
+      "context": { "plan": "Pro" },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "starts with: a number is not a string",
+      "configuration": "operators",
+      "flagKey": "starts-with",
+      "context": { "plan": 5 },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "starts with: a missing attribute",
+      "configuration": "operators",
+      "flagKey": "starts-with",
+      "context": {},
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "lt: below the value",
+      "configuration": "operators",
+      "flagKey": "lt",
+      "context": { "age": 17 },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "lt: equal to the value",
+      "configuration": "operators",
+      "flagKey": "lt",
+      "context": { "age": 18 },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "lt: a numeric string is not a number",
+      "configuration": "operators",
+      "flagKey": "lt",
+      "context": { "age": "17" },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "lt: a null attribute",
+      "configuration": "operators",
+      "flagKey": "lt",
+      "context": { "age": null },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "lt: a missing attribute",
+      "configuration": "operators",
+      "flagKey": "lt",
+      "context": {},
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "lte: equal to the value",
+      "configuration": "operators",
+      "flagKey": "lte",
+      "context": { "age": 18 },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "lte: above the value",
+      "configuration": "operators",
+      "flagKey": "lte",
+      "context": { "age": 18.5 },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "lte: a missing attribute",
+      "configuration": "operators",
+      "flagKey": "lte",
+      "context": {},
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "gt: above the value",
+      "configuration": "operators",
+      "flagKey": "gt",
+      "context": { "age": 19 },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "gt: equal to the value",
+      "configuration": "operators",
+      "flagKey": "gt",
+      "context": { "age": 18 },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "gt: a missing attribute",
+      "configuration": "operators",
+      "flagKey": "gt",
+      "context": {},
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "gte: equal to the value",
+      "configuration": "operators",
+      "flagKey": "gte",
+      "context": { "age": 18 },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "gte: below the value",
+      "configuration": "operators",
+      "flagKey": "gte",
+      "context": { "age": 17.9 },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "gte: a boolean is not a number",
+      "configuration": "operators",
+      "flagKey": "gte",
+      "context": { "age": true },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "gte: a missing attribute",
+      "configuration": "operators",
+      "flagKey": "gte",
+      "context": {},
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "in: a missing attribute, against a list of numbers",
+      "configuration": "operators",
+      "flagKey": "in-numbers",
+      "context": {},
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "has: a list that contains the value",
+      "configuration": "operators",
+      "flagKey": "has",
+      "context": { "roles": ["dev", "admin"] },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "has: a list that does not",
+      "configuration": "operators",
+      "flagKey": "has",
+      "context": { "roles": ["dev"] },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "has: an empty list",
+      "configuration": "operators",
+      "flagKey": "has",
+      "context": { "roles": [] },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "has: a list with a non-string element is a wrong type",
+      "configuration": "operators",
+      "flagKey": "has",
+      "context": { "roles": ["admin", 1] },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "has: a string is not a list",
+      "configuration": "operators",
+      "flagKey": "has",
+      "context": { "roles": "admin" },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "has: a missing attribute",
+      "configuration": "operators",
+      "flagKey": "has",
+      "context": {},
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "has any: a list that contains one of the values",
+      "configuration": "operators",
+      "flagKey": "has-any",
+      "context": { "roles": ["dev", "owner"] },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "has any: a list that contains none",
+      "configuration": "operators",
+      "flagKey": "has-any",
+      "context": { "roles": ["dev"] },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "has any: a list with null is a wrong type",
+      "configuration": "operators",
+      "flagKey": "has-any",
+      "context": { "roles": ["owner", null] },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "has any: a missing attribute",
+      "configuration": "operators",
+      "flagKey": "has-any",
+      "context": {},
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "exists: a string",
+      "configuration": "operators",
+      "flagKey": "exists",
+      "context": { "country": "DE" },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "exists: an empty string is present",
+      "configuration": "operators",
+      "flagKey": "exists",
+      "context": { "country": "" },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "exists: false is present",
+      "configuration": "operators",
+      "flagKey": "exists",
+      "context": { "country": false },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "exists: a null attribute is missing",
+      "configuration": "operators",
+      "flagKey": "exists",
+      "context": { "country": null },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "exists: a missing attribute",
+      "configuration": "operators",
+      "flagKey": "exists",
+      "context": {},
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "not exists: a missing attribute",
+      "configuration": "operators",
+      "flagKey": "not-exists",
+      "context": {},
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "not exists: a null attribute is missing",
+      "configuration": "operators",
+      "flagKey": "not-exists",
+      "context": { "country": null },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "not exists: an empty string is present",
+      "configuration": "operators",
+      "flagKey": "not-exists",
+      "context": { "country": "" },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "an attribute named toString is absent from a context without it",
+      "configuration": "operators",
+      "flagKey": "exists-to-string",
+      "context": {},
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "an attribute named hasOwnProperty is absent from a context without it",
+      "configuration": "operators",
+      "flagKey": "exists-has-own-property",
+      "context": {},
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "an attribute named toString is read when the context has it",
+      "configuration": "operators",
+      "flagKey": "exists-to-string",
+      "context": { "toString": "x" },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "an empty condition matches every context",
+      "configuration": "operators",
+      "flagKey": "empty-condition",
+      "context": {},
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "every check of a condition must match",
+      "configuration": "operators",
+      "flagKey": "two-checks",
+      "context": { "country": "DE", "age": 18 },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "one failing check fails the condition",
+      "configuration": "operators",
+      "flagKey": "two-checks",
+      "context": { "country": "DE", "age": 17 },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "a missing attribute fails the condition",
+      "configuration": "operators",
+      "flagKey": "two-checks",
+      "context": { "age": 18 },
+      "expected": { "reason": "NO_RULE_MATCH", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "rules are tried in order and the first match wins",
+      "configuration": "rules",
+      "flagKey": "first-match",
+      "context": { "country": "DE" },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "off", "value": false },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "a later rule matches when an earlier one does not",
+      "configuration": "rules",
+      "flagKey": "first-match",
+      "context": {},
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "ruleId": "r2"
+      }
+    },
+    {
+      "name": "a matched rule whose rollout lacks its key ends evaluation",
+      "configuration": "rules",
+      "flagKey": "rule-rollout",
+      "context": {},
+      "expected": {
+        "reason": "MISSING_BUCKETING_KEY",
+        "variant": { "key": "off", "value": false },
+        "ruleId": "r1"
+      }
+    },
+    {
+      "name": "a matched rule with a rollout gives its bucket",
+      "configuration": "rules",
+      "flagKey": "rule-rollout",
+      "context": { "userId": "u_123" },
+      "expected": {
+        "reason": "RULE_MATCH",
+        "variant": { "key": "off", "value": false },
+        "ruleId": "r1",
+        "bucket": 8283
+      }
+    },
+    {
+      "name": "the last bucket of a split serves its variant",
+      "configuration": "rules",
+      "flagKey": "last-bucket-of-first",
+      "context": { "userId": "u_123" },
+      "expected": {
+        "reason": "NO_RULE_MATCH",
+        "variant": { "key": "light", "value": "light" },
+        "bucket": 8283
+      }
+    },
+    {
+      "name": "the first bucket of the next split serves the next variant",
+      "configuration": "rules",
+      "flagKey": "first-bucket-of-second",
+      "context": { "userId": "u_123" },
+      "expected": {
+        "reason": "NO_RULE_MATCH",
+        "variant": { "key": "dark", "value": "dark" },
+        "bucket": 8283
+      }
+    },
+    {
+      "name": "a split with a weight of 0 serves no one",
+      "configuration": "rules",
+      "flagKey": "zero-weight",
+      "context": { "userId": "u_123" },
+      "expected": {
+        "reason": "NO_RULE_MATCH",
+        "variant": { "key": "blue", "value": "blue" },
+        "bucket": 8283
+      }
+    },
+    {
+      "name": "the order of splits decides the variant: on first",
+      "configuration": "rules",
+      "flagKey": "on-first",
+      "context": { "userId": "u_123" },
+      "expected": {
+        "reason": "NO_RULE_MATCH",
+        "variant": { "key": "off", "value": false },
+        "bucket": 8283
+      }
+    },
+    {
+      "name": "the order of splits decides the variant: off first",
+      "configuration": "rules",
+      "flagKey": "off-first",
+      "context": { "userId": "u_123" },
+      "expected": {
+        "reason": "NO_RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "bucket": 8283
+      }
+    },
+    {
+      "name": "a rollout without its own salt uses the flag salt",
+      "configuration": "rules",
+      "flagKey": "flag-salt",
+      "context": { "userId": "u_123" },
+      "expected": {
+        "reason": "NO_RULE_MATCH",
+        "variant": { "key": "off", "value": false },
+        "bucket": 8283
+      }
+    },
+    {
+      "name": "a rollout salt takes precedence over the flag salt",
+      "configuration": "rules",
+      "flagKey": "rollout-salt",
+      "context": { "userId": "u_123" },
+      "expected": {
+        "reason": "NO_RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "bucket": 7414
+      }
+    },
+    {
+      "name": "a bucketing key that is a number is missing",
+      "configuration": "rules",
+      "flagKey": "by-user",
+      "context": { "userId": 123 },
+      "expected": { "reason": "MISSING_BUCKETING_KEY", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "a bucketing key that is an empty string is missing",
+      "configuration": "rules",
+      "flagKey": "by-user",
+      "context": { "userId": "" },
+      "expected": { "reason": "MISSING_BUCKETING_KEY", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "a bucketing key that is null is missing",
+      "configuration": "rules",
+      "flagKey": "by-user",
+      "context": { "userId": null },
+      "expected": { "reason": "MISSING_BUCKETING_KEY", "variant": { "key": "off", "value": false } }
+    },
+    {
+      "name": "a bucketing key of spaces only is bucketed as it is",
+      "configuration": "rules",
+      "flagKey": "by-user",
+      "context": { "userId": "   " },
+      "expected": {
+        "reason": "NO_RULE_MATCH",
+        "variant": { "key": "off", "value": false },
+        "bucket": 6986
+      }
+    },
+    {
+      "name": "a rollout by accountId",
+      "configuration": "rules",
+      "flagKey": "by-account",
+      "context": { "accountId": "acct-0003", "userId": "u_123" },
+      "expected": {
+        "reason": "NO_RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "bucket": 3445
+      }
+    },
+    {
+      "name": "a rollout by deviceId",
+      "configuration": "rules",
+      "flagKey": "by-device",
+      "context": { "deviceId": "device-9f86d081" },
+      "expected": {
+        "reason": "NO_RULE_MATCH",
+        "variant": { "key": "on", "value": true },
+        "bucket": 3614
       }
     }
   ]
