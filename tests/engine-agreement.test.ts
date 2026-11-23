@@ -107,4 +107,14 @@ describe('engine and schemas agree', () => {
     expect(environmentConfigSchema.safeParse(renamed).success).toBe(false);
     expect(evaluate(renamed, 'checkout', {})).toEqual({ reason: MALFORMED_FLAG });
   });
+
+  it('both reject a minFormatVersion that is not an integer, above the supported version too (ADR 0005)', () => {
+    for (const minFormatVersion of [0.5, 1.5, 2.5]) {
+      const invalid: EnvironmentConfig = JSON.parse(
+        JSON.stringify(config({ 'new-checkout': { ...validFlag, minFormatVersion } })),
+      );
+      expect(environmentConfigSchema.safeParse(invalid).success).toBe(false);
+      expect(evaluate(invalid, 'new-checkout', {})).toEqual({ reason: MALFORMED_FLAG });
+    }
+  });
 });

@@ -120,6 +120,7 @@ export function evaluate(
   if (
     'minFormatVersion' in flag &&
     typeof flag.minFormatVersion === 'number' &&
+    Number.isInteger(flag.minFormatVersion) &&
     flag.minFormatVersion > FORMAT_VERSION
   ) {
     return { reason: UNSUPPORTED_FLAG_FORMAT };
