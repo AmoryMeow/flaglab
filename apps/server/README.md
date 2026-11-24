@@ -16,8 +16,38 @@ Both read the root `.env` when it exists; see `.env.example` for the variables. 
 - `GET /healthz`: the process is alive. It never checks dependencies.
 - `GET /readyz`: the server can take traffic.
 
+## Logs
+
+Every line is JSON on standard output. A request line holds only the request ID, method, path without the query string, route pattern, status and duration: no headers, IP addresses, query strings or bodies. Requests to the health endpoints are not logged.
+
+Each request has an ID: an incoming `X-Request-Id` of at most 128 characters of `[A-Za-z0-9._-]` is kept, otherwise one is generated. It is returned in the `X-Request-Id` response header and appears in every log line of the request.
+
+## Errors
+
+Every error is answered as Problem Details (RFC 9457) with `Content-Type: application/problem+json`:
+
+```json
+{
+  "type": "about:blank",
+  "title": "Bad Request",
+  "status": 400,
+  "code": "VALIDATION_FAILED",
+  "requestId": "3d7588f2-f919-449c-93f6-269fdf12f8fb",
+  "errors": [
+    {
+      "pointer": "#/flags/0/key",
+      "code": "TOO_SMALL",
+      "detail": "Too small: expected string to have >=1 characters"
+    }
+  ]
+}
+```
+
+`code` is stable and machine-readable: `VALIDATION_FAILED`, `NOT_FOUND`, `MALFORMED_JSON`, `PAYLOAD_TOO_LARGE`, `INTERNAL_ERROR`, and `HTTP_ERROR` for other statuses. A field error's `code` is the Zod issue code in UPPER_SNAKE_CASE (`too_small` → `TOO_SMALL`). New codes may appear, so a client must handle a code it does not know. An unexpected error answers 500 without its message, which is logged with its stack instead.
+
 ## Notes for contributors
 
 - The server is built with `tsc`, not the Nest CLI, and runs as ES modules.
 - Dependency injection reads constructor parameter types from decorator metadata, so a class that is injected must be imported with a plain `import`, never `import type`. A dependency typed by an interface or type alias needs `@Inject(token)`.
 - Import cycles between files are lint errors: under ES modules a cycle between injected classes fails at startup.
+- Inject the logger as `PinoLogger` and call `setContext`; `@InjectPinoLogger` works only when the file using it loads before the logging module.
