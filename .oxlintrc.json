@@ -180,7 +180,10 @@
               }
             ]
           }
-        ]
+        ],
+        "typescript/consistent-type-imports": "off",
+        "typescript/no-extraneous-class": ["error", { "allowWithDecorator": true }],
+        "import/no-cycle": "error"
       }
     },
     {
