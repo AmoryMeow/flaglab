@@ -2,7 +2,6 @@ import { z } from 'zod';
 
 const LOG_LEVELS = ['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'] as const;
 
-// An empty line such as `PORT=` in .env means the variable is not set.
 const unsetIfEmpty = (value: unknown): unknown => (value === '' ? undefined : value);
 
 const envSchema = z.object({
@@ -24,7 +23,7 @@ export class InvalidConfigError extends Error {
   override readonly name = 'InvalidConfigError';
 }
 
-// Names the variable and what is wrong, never its value: the environment also holds secrets.
+// Never the value: the environment also holds secrets.
 export function parseEnv(source: Readonly<Record<string, string | undefined>>): Env {
   const result = envSchema.safeParse(source);
   if (result.success) {

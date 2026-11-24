@@ -2,8 +2,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { expect, it } from 'vitest';
 
-// Vitest compiles decorators with Oxc and resolves #src imports to the sources, so only plain Node
-// runs the modules tsc built. This checks that tsc's decorator metadata is enough for injection.
+// Inside Vitest, #src resolves to the sources; only plain Node runs what tsc built.
 const builtApp = new URL('../dist/app.js', import.meta.url).href;
 const script = `
 const { createApp } = await import(${JSON.stringify(builtApp)});
