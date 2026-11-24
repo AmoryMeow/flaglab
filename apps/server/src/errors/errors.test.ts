@@ -2,21 +2,30 @@ import { Body, Controller, Get, HttpException, Module, Post } from '@nestjs/comm
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { createZodDto } from 'nestjs-zod';
 import { createApp } from '#src/app.js';
-import { RequestValidationException } from '#src/errors/problem.js';
 import { captureLogs } from '#src/testing/capture-logs.js';
 
 const flagSchema = z.strictObject({ flags: z.array(z.object({ key: z.string().min(1) })) });
 
+class FlagsDto extends createZodDto(flagSchema) {}
+
+class BrokenDto extends createZodDto(
+  z.object({ name: z.string() }).transform((): { name: string } => {
+    throw new Error('MARKER-transform');
+  }),
+) {}
+
 @Controller('test')
 class ThrowingController {
   @Post('validate')
-  validate(@Body() body: unknown): unknown {
-    const result = flagSchema.safeParse(body);
-    if (!result.success) {
-      throw new RequestValidationException(result.error);
-    }
-    return result.data;
+  validate(@Body() body: FlagsDto): FlagsDto {
+    return body;
+  }
+
+  @Post('broken')
+  broken(@Body() body: BrokenDto): BrokenDto {
+    return body;
   }
 
   @Get('stored')
@@ -87,7 +96,7 @@ describe('Problem Details', () => {
   });
 
   it('answer malformed JSON with 400 MALFORMED_JSON, without quoting the body', async () => {
-    const response = await post('/test/validate', '{"secret": hunter2}');
+    const response = await post('/api/v1/test/validate', '{"secret": hunter2}');
     expect(response.status).toBe(400);
     expect(response.headers.get('x-request-id')).toBe('req-1');
     const text = await response.text();
@@ -100,13 +109,16 @@ describe('Problem Details', () => {
   });
 
   it('answer a body over the limit with 413 PAYLOAD_TOO_LARGE', async () => {
-    const response = await post('/test/validate', JSON.stringify({ padding: 'x'.repeat(200_000) }));
+    const response = await post(
+      '/api/v1/test/validate',
+      JSON.stringify({ padding: 'x'.repeat(200_000) }),
+    );
     expect(response.status).toBe(413);
     expect(await response.json()).toMatchObject({ code: 'PAYLOAD_TOO_LARGE', requestId: 'req-1' });
   });
 
   it('answer another rejected body with its client error', async () => {
-    const response = await fetch(`${base}/test/validate`, {
+    const response = await fetch(`${base}/api/v1/test/validate`, {
       method: 'POST',
       headers: { 'content-type': 'application/json; charset=latin1' },
       body: '{}',
@@ -117,7 +129,7 @@ describe('Problem Details', () => {
 
   it('list invalid fields with a JSON Pointer and a code, without the received value', async () => {
     const response = await post(
-      '/test/validate',
+      '/api/v1/test/validate',
       JSON.stringify({ flags: [{ key: '' }, { key: 7 }] }),
     );
     expect(response.status).toBe(400);
@@ -132,7 +144,7 @@ describe('Problem Details', () => {
   });
 
   it('answer other HTTP errors with HTTP_ERROR and no message', async () => {
-    const response = await fetch(`${base}/test/teapot`);
+    const response = await fetch(`${base}/api/v1/test/teapot`);
     const text = await response.text();
 
     expect(response.status).toBe(418);
@@ -142,7 +154,7 @@ describe('Problem Details', () => {
   });
 
   it('never echo unknown keys, which are client input', async () => {
-    const response = await post('/test/validate', JSON.stringify({ flags: [], MARKER: 1 }));
+    const response = await post('/api/v1/test/validate', JSON.stringify({ flags: [], MARKER: 1 }));
     const text = await response.text();
     expect(JSON.parse(text)).toMatchObject({
       errors: [{ pointer: '#', code: 'UNRECOGNIZED_KEYS', detail: 'Unrecognized key' }],
@@ -151,13 +163,23 @@ describe('Problem Details', () => {
   });
 
   it('answer invalid data of the server itself as an internal error, not a validation error', async () => {
-    const response = await fetch(`${base}/test/stored`);
+    const response = await fetch(`${base}/api/v1/test/stored`);
     expect(response.status).toBe(500);
     expect(await response.json()).toMatchObject({ code: 'INTERNAL_ERROR' });
   });
 
+  it('answer a schema that throws something other than a ZodError as an internal error', async () => {
+    const response = await post('/api/v1/test/broken', JSON.stringify({ name: 'a' }));
+    const text = await response.text();
+    expect(response.status).toBe(500);
+    expect(JSON.parse(text)).toMatchObject({ code: 'INTERNAL_ERROR' });
+    expect(text).not.toContain('MARKER');
+  });
+
   it('answer an unexpected error with 500 and log it with its stack', async () => {
-    const response = await fetch(`${base}/test/crash`, { headers: { 'x-request-id': 'crash-1' } });
+    const response = await fetch(`${base}/api/v1/test/crash`, {
+      headers: { 'x-request-id': 'crash-1' },
+    });
     const text = await response.text();
     expect(response.status).toBe(500);
     expect(JSON.parse(text)).toMatchObject({ code: 'INTERNAL_ERROR', requestId: 'crash-1' });

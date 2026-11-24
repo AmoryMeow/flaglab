@@ -11,14 +11,22 @@ npm run build && npm start
 
 Both read the root `.env` when it exists; see `.env.example` for the variables. The server refuses to start when a variable is invalid and names it in the error.
 
+## API
+
+API routes live under `/api/v1`. The OpenAPI 3.0 document is served at `GET /api/v1/openapi.json`; it describes the API routes and the Problem Details schema, and leaves out the health endpoints and itself. Swagger UI is not served.
+
+A request body, query or path parameter is validated when its type is a DTO made with `createZodDto` from `nestjs-zod`; the same schema describes it in the OpenAPI document. An invalid value is answered as `VALIDATION_FAILED`.
+
 ## Health endpoints
+
+They live outside `/api/v1`.
 
 - `GET /healthz`: the process is alive. It never checks dependencies.
 - `GET /readyz`: the server can take traffic.
 
 ## Logs
 
-Every line is JSON on standard output. A request line holds only the request ID, method, path without the query string, route pattern, status and duration: no headers, IP addresses, query strings or bodies. Requests to the health endpoints are not logged.
+Every line is JSON on standard output. A request line holds only the request ID, method, path without the query string, route pattern, status and duration: no headers, IP addresses, query strings or bodies. Requests to the health endpoints and to paths outside `/api/v1` are not logged; the latter still get a Problem Details 404.
 
 Each request has an ID: an incoming `X-Request-Id` of at most 128 characters of `[A-Za-z0-9._-]` is kept, otherwise one is generated. It is returned in the `X-Request-Id` response header and appears in every log line of the request.
 
@@ -50,4 +58,6 @@ Every error is answered as Problem Details (RFC 9457) with `Content-Type: applic
 - The server is built with `tsc`, not the Nest CLI, and runs as ES modules.
 - Dependency injection reads constructor parameter types from decorator metadata, so a class that is injected must be imported with a plain `import`, never `import type`. A dependency typed by an interface or type alias needs `@Inject(token)`.
 - Import cycles between files are lint errors: under ES modules a cycle between injected classes fails at startup.
+- `buildOpenApiDocument(app)` builds the document from an application that is not listening, so a script can write it out without a port, database or Valkey.
+- Server-Sent Events work on the Express adapter: a route with `@Sse()` streams each event as it is emitted.
 - Inject the logger as `PinoLogger` and call `setContext`; `@InjectPinoLogger` works only when the file using it loads before the logging module.

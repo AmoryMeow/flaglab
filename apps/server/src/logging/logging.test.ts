@@ -64,20 +64,30 @@ describe('request logs', () => {
       headers: { 'x-request-id': 'health-probe' },
     });
     expect(response.status).toBe(200);
-    await fetch(`${base}/unknown`, { headers: { 'x-request-id': 'after-probe' } });
+    await fetch(`${base}/api/v1/unknown`, { headers: { 'x-request-id': 'after-probe' } });
     await requestLine('after-probe');
     expect(logs.text()).not.toContain('health-probe');
   });
 
+  it('are not written for paths outside /api/v1, which still get a Problem Details 404', async () => {
+    const response = await fetch(`${base}/wp-admin`, { headers: { 'x-request-id': 'outside' } });
+    expect(response.status).toBe(404);
+    expect(response.headers.get('content-type')).toMatch(/^application\/problem\+json/);
+    expect(response.headers.get('x-request-id')).toBe('outside');
+    await fetch(`${base}/api/v1/unknown`, { headers: { 'x-request-id': 'after-outside' } });
+    await requestLine('after-outside');
+    expect(logs.text()).not.toContain('"outside"');
+  });
+
   it('carry no host name or process ID', async () => {
-    await fetch(`${base}/unknown`, { headers: { 'x-request-id': 'no-host' } });
+    await fetch(`${base}/api/v1/unknown`, { headers: { 'x-request-id': 'no-host' } });
     const line = await requestLine('no-host');
     expect(line).not.toHaveProperty('hostname');
     expect(line).not.toHaveProperty('pid');
   });
 
   it('hold only the request ID, method, path, route and status', async () => {
-    await fetch(`${base}/unknown?token=MARKER`, {
+    await fetch(`${base}/api/v1/unknown?token=MARKER`, {
       method: 'POST',
       headers: {
         'x-request-id': 'fields',
@@ -92,17 +102,17 @@ describe('request logs', () => {
     expect(line?.['req']).toEqual({
       id: 'fields',
       method: 'POST',
-      path: '/unknown',
+      path: '/api/v1/unknown',
     });
     expect(line?.['res']).toEqual({ statusCode: 404 });
-    expect(line?.['route']).toBe('/{*splat}');
+    expect(line?.['route']).toBe('/api/v1{/*splat}');
     expect(logs.text()).not.toContain('MARKER');
   });
 
   it('name the route pattern, not the requested path', async () => {
-    await fetch(`${base}/test/items/42`, { headers: { 'x-request-id': 'item-42' } });
+    await fetch(`${base}/api/v1/test/items/42`, { headers: { 'x-request-id': 'item-42' } });
     const line = await requestLine('item-42');
-    expect(line?.['req']).toMatchObject({ path: '/test/items/42' });
-    expect(line?.['route']).toBe('/test/items/:id');
+    expect(line?.['req']).toMatchObject({ path: '/api/v1/test/items/42' });
+    expect(line?.['route']).toBe('/api/v1/test/items/:id');
   });
 });
