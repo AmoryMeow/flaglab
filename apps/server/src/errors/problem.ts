@@ -1,17 +1,41 @@
 import { STATUS_CODES } from 'node:http';
-import type { ZodError } from 'zod';
+import { z, type ZodError } from 'zod';
 
-export type FieldError = { pointer: string; code: string; detail: string };
+// Loose objects: RFC 9457 lets a problem carry extension members, and a client ignores those it
+// does not know.
+const fieldErrorSchema = z.looseObject({
+  pointer: z
+    .string()
+    .meta({ description: 'JSON Pointer to the invalid field, such as #/flags/0/key' }),
+  code: z
+    .string()
+    .meta({ description: 'Zod issue code in UPPER_SNAKE_CASE, such as INVALID_FORMAT' }),
+  detail: z.string(),
+});
 
-export type Problem = {
-  type: 'about:blank';
-  title: string;
-  status: number;
-  code: string;
-  requestId: string;
-  detail?: string;
-  errors?: FieldError[];
-};
+export const problemSchema = z
+  .looseObject({
+    type: z.literal('about:blank'),
+    title: z.string(),
+    status: z.int().min(100).max(599),
+    code: z.string().meta({
+      description:
+        'Stable machine-readable code in UPPER_SNAKE_CASE, such as VALIDATION_FAILED or NOT_FOUND',
+    }),
+    requestId: z.string(),
+    detail: z.string().optional(),
+    errors: z.array(fieldErrorSchema).optional(),
+  })
+  .meta({
+    id: 'Problem',
+    description:
+      'Problem Details (RFC 9457). New values of `code` and of the field codes in `errors` may ' +
+      'appear in a minor version, so a client must handle a code it does not know.',
+  });
+
+export type FieldError = z.infer<typeof fieldErrorSchema>;
+
+export type Problem = z.infer<typeof problemSchema>;
 
 export class ProblemException extends Error {
   constructor(

@@ -191,7 +191,7 @@ The rules are in `.oxlintrc.json`; `tests/boundaries.test.ts` checks them for ev
 - Authorization is enforced on the server for every endpoint. The admin UI hiding a control is never a security measure.
 - Every mutation writes an audit log entry: who, what, when, and before and after values.
 - API keys are scoped to a project and environment, hashed at rest and shown once on creation. Client-side keys are read-only.
-- Dependencies are updated weekly by Renovate. CI runs dependency vulnerability and license checks. Runtime dependencies must use permissive licences (MIT, BSD, ISC, Apache-2.0) so that any licence can be chosen for the project. Dev dependencies may also use MPL-2.0.
+- Dependencies are updated weekly by Renovate. CI runs dependency vulnerability and license checks. Runtime dependencies must use permissive licences (MIT, BSD, ISC, Apache-2.0, PSF-2.0, Python-2.0) so that any licence can be chosen for the project. Dev dependencies may also use MPL-2.0.
 - Install scripts of dependencies are blocked by default: npm runs them only for packages approved in `allowScripts` in the root `package.json`. Record each decision with `npm install-scripts approve <pkg>` or `npm install-scripts deny <pkg>`. A PR that approves a script explains in its description why the package needs it.
 - The admin UI ships with a strict Content Security Policy.
 

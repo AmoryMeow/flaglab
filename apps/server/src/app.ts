@@ -5,6 +5,8 @@ import { Logger } from 'nestjs-pino';
 import { AppModule } from '#src/app.module.js';
 import { useJsonBody } from '#src/errors/json-body.js';
 import { assignRequestId } from '#src/logging/request-id.js';
+import { buildOpenApiDocument } from '#src/openapi/openapi.js';
+import { OpenApiDocument } from '#src/openapi/openapi-document.js';
 
 @Module({})
 class TestRoot {}
@@ -30,5 +32,9 @@ export async function createApp(
   app.disable('x-powered-by');
   app.use(assignRequestId);
   useJsonBody(app);
+
+  app.setGlobalPrefix('api/v1', { exclude: ['healthz', 'readyz'] });
+  app.get(OpenApiDocument).set(buildOpenApiDocument(app));
+
   return app;
 }
