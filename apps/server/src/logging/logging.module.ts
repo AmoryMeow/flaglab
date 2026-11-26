@@ -6,6 +6,7 @@ import { stdTimeFunctions } from 'pino';
 import type { Options } from 'pino-http';
 import { CONFIG, ConfigModule } from '#src/config/config.module.js';
 import type { Env } from '#src/config/env.js';
+import { errorFields } from '#src/logging/error-fields.js';
 
 const HEALTH_PATHS = new Set(['/healthz', '/readyz']);
 
@@ -35,19 +36,6 @@ function routeOf(req: IncomingMessage): unknown {
   const route: unknown = Reflect.get(req, 'route');
   return typeof route === 'object' && route !== null ? Reflect.get(route, 'path') : undefined;
 }
-
-// pino's default copies every property of an error, such as a database error's `detail` with the
-// row it rejected.
-// pino-http hands serializers its standard serialization, which keeps the original in `raw`.
-const errorFields = (serialized: unknown): object => {
-  const error: unknown =
-    typeof serialized === 'object' && serialized !== null
-      ? (Reflect.get(serialized, 'raw') ?? serialized)
-      : serialized;
-  return error instanceof Error
-    ? { type: error.name, message: error.message, stack: error.stack }
-    : { type: typeof error };
-};
 
 type SerializedRequest = { id: unknown; method: string; raw: Request };
 type SerializedResponse = { statusCode: number };

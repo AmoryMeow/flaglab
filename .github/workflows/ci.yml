@@ -43,6 +43,9 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm run db:generate -w @flaglab/server
+      - name: Check that migrations match the schema
+        run: test -z "$(git status --porcelain -- apps/server/drizzle)"
 
   changeset:
     name: Changeset

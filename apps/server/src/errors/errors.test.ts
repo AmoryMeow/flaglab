@@ -1,10 +1,13 @@
 import { Body, Controller, Get, HttpException, Module, Post } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import { DrizzleQueryError } from 'drizzle-orm';
+import { DatabaseError } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { createZodDto } from 'nestjs-zod';
-import { createApp } from '#src/app.js';
+import { createTestApp } from '#src/testing/create-test-app.js';
 import { captureLogs } from '#src/testing/capture-logs.js';
+import { stubTestEnv } from '#src/testing/test-env.js';
 
 const flagSchema = z.strictObject({ flags: z.array(z.object({ key: z.string().min(1) })) });
 
@@ -44,6 +47,16 @@ class ThrowingController {
       detail: 'Key (email)=(anna@example.com) already exists.',
     });
   }
+
+  @Get('query')
+  query(): never {
+    // PostgreSQL quotes the rejected parameter in this message.
+    const driverError = Object.assign(
+      new DatabaseError('invalid input syntax for type uuid: "QUERY-PARAM-MARKER"', 0, 'error'),
+      { code: '22P02', detail: 'QUERY-DETAIL-MARKER' },
+    );
+    throw new DrizzleQueryError('select $1::uuid', ['QUERY-PARAM-MARKER'], driverError);
+  }
 }
 
 @Module({ controllers: [ThrowingController] })
@@ -54,10 +67,9 @@ let base: string;
 let logs: ReturnType<typeof captureLogs>;
 
 beforeAll(async () => {
-  vi.stubEnv('PORT', '3000');
-  vi.stubEnv('LOG_LEVEL', 'info');
+  stubTestEnv();
   logs = captureLogs();
-  app = await createApp({ modules: [ThrowingModule] });
+  app = await createTestApp({ modules: [ThrowingModule] });
   await app.listen(0, '127.0.0.1');
   base = await app.getUrl();
 });
@@ -73,6 +85,12 @@ const logged = (): string | undefined =>
     .text()
     .split('\n')
     .find((line) => line.includes('Unexpected error') && line.includes('crash-1'));
+
+const loggedFor = (requestId: string): string | undefined =>
+  logs
+    .text()
+    .split('\n')
+    .find((line) => line.includes('Unexpected error') && line.includes(requestId));
 
 const post = (path: string, body: string): Promise<Response> =>
   fetch(`${base}${path}`, {
@@ -190,5 +208,24 @@ describe('Problem Details', () => {
     expect(logged()).toContain('database password is hunter2');
     expect(logged()).toContain('"stack"');
     expect(logged()).not.toContain('anna@example.com');
+  });
+
+  it('log a failed query without its parameters or the driver detail', async () => {
+    const response = await fetch(`${base}/api/v1/test/query`, {
+      headers: { 'x-request-id': 'query-1' },
+    });
+    expect(response.status).toBe(500);
+    await vi.waitFor(() => {
+      expect(loggedFor('query-1')).toBeDefined();
+    });
+    const line = loggedFor('query-1') ?? '';
+    expect(JSON.parse(line)).toMatchObject({
+      err: {
+        type: 'DrizzleQueryError',
+        query: 'select $1::uuid',
+        cause: { type: 'DatabaseError', code: '22P02' },
+      },
+    });
+    expect(logs.text()).not.toMatch(/QUERY-(PARAM|DETAIL)-MARKER/);
   });
 });

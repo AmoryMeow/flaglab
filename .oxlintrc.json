@@ -223,6 +223,31 @@
       "rules": {
         "import/no-relative-parent-imports": "error"
       }
+    },
+    {
+      "files": ["apps/server/src/db/schema/**"],
+      "rules": {
+        "typescript/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "@flaglab/*",
+                  "!@flaglab/contracts",
+                  "!@flaglab/rules",
+                  "!@flaglab/stats"
+                ],
+                "message": "server may import only @flaglab/contracts, @flaglab/rules, @flaglab/stats."
+              },
+              {
+                "regex": "^#src/",
+                "message": "drizzle-kit loads schema files without the server's import conditions; use relative imports."
+              }
+            ]
+          }
+        ]
+      }
     }
   ]
 }

@@ -166,6 +166,26 @@ const cases: readonly Case[] = [
   },
   { file: 'apps/server/src/deep/parent.ts', code: "import { x } from '../x.js';", forbidden: true },
   {
+    file: 'apps/server/src/db/schema/subpath.ts',
+    code: "import { x } from '#src/config/env.js';",
+    forbidden: true,
+  },
+  {
+    file: 'apps/server/src/db/schema/admin.ts',
+    code: "import { x } from '@flaglab/admin';",
+    forbidden: true,
+  },
+  {
+    file: 'apps/server/src/db/schema/relative.ts',
+    code: "import { x } from './x.js';",
+    forbidden: false,
+  },
+  {
+    file: 'apps/server/src/db/subpath.ts',
+    code: "import { x } from '#src/config/env.js';",
+    forbidden: false,
+  },
+  {
     file: 'packages/sdk-js/src/deep/parent.ts',
     code: "import { x } from '../x.js';",
     forbidden: true,

@@ -51,7 +51,8 @@
   },
   "allowScripts": {
     "fsevents": false,
-    "@scarf/scarf": false
+    "@scarf/scarf": false,
+    "esbuild": false
   },
   "lint-staged": {
     "*": "prettier --write --ignore-unknown",

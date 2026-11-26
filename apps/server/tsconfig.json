@@ -6,5 +6,5 @@
     "allowImportingTsExtensions": true,
     "customConditions": ["@flaglab/source"]
   },
-  "include": ["src", "vitest.config.ts"]
+  "include": ["src", "vitest.config.ts", "drizzle.config.ts"]
 }

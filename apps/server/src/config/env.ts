@@ -15,6 +15,8 @@ const envSchema = z.object({
       .default(3000),
   ),
   LOG_LEVEL: z.preprocess(unsetIfEmpty, z.enum(LOG_LEVELS).default('info')),
+  DATABASE_URL: z.preprocess(unsetIfEmpty, z.url({ protocol: /^postgres(ql)?$/, hostname: /./ })),
+  REDIS_URL: z.preprocess(unsetIfEmpty, z.url({ protocol: /^rediss?$/, hostname: /./ })),
 });
 
 export type Env = z.infer<typeof envSchema>;
@@ -24,8 +26,11 @@ export class InvalidConfigError extends Error {
 }
 
 // Never the value: the environment also holds secrets.
-export function parseEnv(source: Readonly<Record<string, string | undefined>>): Env {
-  const result = envSchema.safeParse(source);
+function parseWith<T extends z.ZodType>(
+  schema: T,
+  source: Readonly<Record<string, string | undefined>>,
+): z.output<T> {
+  const result = schema.safeParse(source);
   if (result.success) {
     return result.data;
   }
@@ -33,4 +38,14 @@ export function parseEnv(source: Readonly<Record<string, string | undefined>>): 
     (issue) => `  ${issue.path.join('.')}: ${issue.message}`,
   );
   throw new InvalidConfigError(`Invalid configuration:\n${problems.join('\n')}`);
+}
+
+export function parseEnv(source: Readonly<Record<string, string | undefined>>): Env {
+  return parseWith(envSchema, source);
+}
+
+export function parseMigrationEnv(
+  source: Readonly<Record<string, string | undefined>>,
+): Pick<Env, 'DATABASE_URL'> {
+  return parseWith(envSchema.pick({ DATABASE_URL: true }), source);
 }
