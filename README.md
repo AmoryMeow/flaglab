@@ -46,14 +46,15 @@ npm run build && npm run db:migrate -w @flaglab/server
 
 Run from the repository root. [Turborepo](https://turborepo.com) runs each task in every workspace that defines it, in dependency order, and skips tasks whose inputs have not changed.
 
-| Command             | What it does                              |
-| ------------------- | ----------------------------------------- |
-| `npm run build`     | Compile all packages to `dist/`           |
-| `npm run typecheck` | Type-check sources and tests              |
-| `npm run lint`      | Lint all workspaces and root files        |
-| `npm test`          | Run tests with coverage                   |
-| `npm run format`    | Format all files                          |
-| `npx vitest`        | Run tests of all workspaces in watch mode |
+| Command                    | What it does                              |
+| -------------------------- | ----------------------------------------- |
+| `npm run build`            | Compile all packages to `dist/`           |
+| `npm run typecheck`        | Type-check sources and tests              |
+| `npm run lint`             | Lint all workspaces and root files        |
+| `npm test`                 | Run tests with coverage                   |
+| `npm run test:integration` | Run integration tests; needs Docker       |
+| `npm run format`           | Format all files                          |
+| `npx vitest`               | Run tests of all workspaces in watch mode |
 
 To run a task in one workspace only, pass a filter:
 

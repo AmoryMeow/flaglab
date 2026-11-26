@@ -148,7 +148,7 @@ The rules are in `.oxlintrc.json`; `tests/boundaries.test.ts` checks them for ev
 | Load                   | k6                              | Flag config delivery and event ingestion, run nightly against a fixed baseline.                                                                      |
 
 - Coverage thresholds: `rules` and `stats` at least 95% of lines and branches; the rest of the repo at least 80%. Coverage is a floor, not a goal.
-- Tests are deterministic: no real network, no wall-clock time (inject a clock), seeded randomness.
+- Unit tests are deterministic: no real network, no wall-clock time (inject a clock), seeded randomness. Integration tests use real services in containers over loopback and wait for them with bounded polling, never fixed sleeps.
 - Flaky tests are quarantined within a day with an issue, then fixed or deleted.
 
 ## Compatibility and versioning
@@ -191,7 +191,7 @@ The rules are in `.oxlintrc.json`; `tests/boundaries.test.ts` checks them for ev
 - Authorization is enforced on the server for every endpoint. The admin UI hiding a control is never a security measure.
 - Every mutation writes an audit log entry: who, what, when, and before and after values.
 - API keys are scoped to a project and environment, hashed at rest and shown once on creation. Client-side keys are read-only.
-- Dependencies are updated weekly by Renovate. CI runs dependency vulnerability and license checks. Runtime dependencies must use permissive licences (MIT, BSD, ISC, Apache-2.0, PSF-2.0, Python-2.0) so that any licence can be chosen for the project. Dev dependencies may also use MPL-2.0.
+- Dependencies are updated weekly by Renovate. CI runs dependency vulnerability and license checks. Runtime dependencies must use permissive licences (MIT, BSD, ISC, Apache-2.0, PSF-2.0, Python-2.0) so that any licence can be chosen for the project. Dev dependencies may also use MPL-2.0, BlueOak-1.0.0 and the Unlicense.
 - Install scripts of dependencies are blocked by default: npm runs them only for packages approved in `allowScripts` in the root `package.json`. Record each decision with `npm install-scripts approve <pkg>` or `npm install-scripts deny <pkg>`. A PR that approves a script explains in its description why the package needs it.
 - The admin UI ships with a strict Content Security Policy.
 
