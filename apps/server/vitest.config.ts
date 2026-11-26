@@ -1,4 +1,4 @@
-import { defineConfig, mergeConfig } from 'vitest/config';
+import { configDefaults, defineConfig, mergeConfig } from 'vitest/config';
 import shared from '../../vitest.shared.ts';
 
 // emitDecoratorMetadata emits `typeof X === "undefined" ? Object : X` for each injected class; the
@@ -19,6 +19,8 @@ export default mergeConfig(
       },
     ],
     test: {
+      // Integration tests need Docker and run with vitest.integration.config.ts.
+      exclude: [...configDefaults.exclude, 'src/**/*.int.test.ts'],
       coverage: {
         exclude: ['src/main.ts', 'src/db/migrate.ts', 'src/testing/**'],
         thresholds: { lines: 80, branches: 80 },

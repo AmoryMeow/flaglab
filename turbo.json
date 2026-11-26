@@ -15,6 +15,11 @@
       "dependsOn": ["^build"],
       "outputs": ["coverage/**"]
     },
+    "test:integration": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "passThroughEnv": ["DOCKER_*", "TESTCONTAINERS_*", "RYUK_CONTAINER_IMAGE", "DEBUG"]
+    },
     "@flaglab/server#test": {
       "dependsOn": ["build", "^build"],
       "outputs": ["coverage/**"]

@@ -27,6 +27,7 @@
     "lint:root": "oxlint --type-aware --deny-warnings *.ts tests",
     "test": "turbo run test test:root",
     "test:root": "vitest run --project root",
+    "test:integration": "turbo run test:integration",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "changeset:version": "changeset version && npm install --package-lock-only",
@@ -52,7 +53,10 @@
   "allowScripts": {
     "fsevents": false,
     "@scarf/scarf": false,
-    "esbuild": false
+    "cpu-features": false,
+    "esbuild": false,
+    "protobufjs": false,
+    "ssh2": false
   },
   "lint-staged": {
     "*": "prettier --write --ignore-unknown",
