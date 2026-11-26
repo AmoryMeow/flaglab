@@ -4,7 +4,10 @@ import { ValkeyContainer } from '@testcontainers/valkey';
 import type { TestProject } from 'vitest/node';
 import { parse } from 'yaml';
 import { z } from 'zod';
-import { runMigrations } from '#src/db/migrations.js';
+// Vitest runs global setup outside the test environment, where Node resolves #src without the
+// source condition and so to dist/, which may be missing or stale.
+// oxlint-disable-next-line import/no-relative-parent-imports
+import { runMigrations } from '../../db/migrations.js';
 
 export type IntegrationServices = {
   postgres: { adminUrl: string; templateDatabase: string; image: string; containerId: string };
