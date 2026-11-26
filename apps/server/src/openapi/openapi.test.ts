@@ -7,6 +7,8 @@ import { createApp } from '#src/app.js';
 import { buildOpenApiDocument } from '#src/openapi/openapi.js';
 import { OpenApiDocument } from '#src/openapi/openapi-document.js';
 import { captureLogs } from '#src/testing/capture-logs.js';
+import { createTestApp } from '#src/testing/create-test-app.js';
+import { stubTestEnv } from '#src/testing/test-env.js';
 
 class ThingDto extends createZodDto(z.strictObject({ name: z.string().min(1) })) {}
 
@@ -26,10 +28,9 @@ let base: string;
 let logs: ReturnType<typeof captureLogs>;
 
 beforeAll(async () => {
-  vi.stubEnv('PORT', '3000');
-  vi.stubEnv('LOG_LEVEL', 'info');
+  stubTestEnv();
   logs = captureLogs();
-  app = await createApp({ modules: [ThingsModule] });
+  app = await createTestApp({ modules: [ThingsModule] });
   await app.listen(0, '127.0.0.1');
   base = await app.getUrl();
 });

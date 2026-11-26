@@ -1,8 +1,9 @@
 import { Controller, Get, Module, Param } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createApp } from '#src/app.js';
+import { createTestApp } from '#src/testing/create-test-app.js';
 import { captureLogs } from '#src/testing/capture-logs.js';
+import { stubTestEnv } from '#src/testing/test-env.js';
 
 @Controller('test/items')
 class ItemsController {
@@ -20,10 +21,9 @@ let base: string;
 let logs: ReturnType<typeof captureLogs>;
 
 beforeAll(async () => {
-  vi.stubEnv('PORT', '3000');
-  vi.stubEnv('LOG_LEVEL', 'info');
+  stubTestEnv();
   logs = captureLogs();
-  app = await createApp({ modules: [ItemsModule] });
+  app = await createTestApp({ modules: [ItemsModule] });
   await app.listen(0, '127.0.0.1');
   base = await app.getUrl();
 });

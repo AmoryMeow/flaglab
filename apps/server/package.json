@@ -17,15 +17,20 @@
     "start": "node --env-file-if-exists=../../.env dist/main.js",
     "dev": "tsc -p tsconfig.build.json && turbo run dev:build dev:run --filter=@flaglab/server",
     "dev:build": "tsc -p tsconfig.build.json --watch --preserveWatchOutput",
-    "dev:run": "node --watch-path=dist --env-file-if-exists=../../.env dist/main.js"
+    "dev:run": "node --watch-path=dist --env-file-if-exists=../../.env dist/main.js",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node --env-file-if-exists=../../.env dist/db/migrate.js"
   },
   "dependencies": {
     "@nestjs/common": "^11.2.11",
     "@nestjs/core": "^11.2.11",
     "@nestjs/platform-express": "^11.2.11",
     "@nestjs/swagger": "^11.4.8",
+    "drizzle-orm": "~0.45.4",
+    "ioredis": "^6.1.0",
     "nestjs-pino": "^5.3.2",
     "nestjs-zod": "^5.6.0",
+    "pg": "^8.23.1",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
     "reflect-metadata": "^0.2.2",
@@ -33,6 +38,9 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
-    "@types/express": "^5.0.6"
+    "@nestjs/testing": "^11.2.11",
+    "@types/express": "^5.0.6",
+    "@types/pg": "^8.23.1",
+    "drizzle-kit": "~0.31.11"
   }
 }

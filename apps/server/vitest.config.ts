@@ -20,7 +20,7 @@ export default mergeConfig(
     ],
     test: {
       coverage: {
-        exclude: ['src/main.ts', 'src/testing/**'],
+        exclude: ['src/main.ts', 'src/db/migrate.ts', 'src/testing/**'],
         thresholds: { lines: 80, branches: 80 },
       },
     },

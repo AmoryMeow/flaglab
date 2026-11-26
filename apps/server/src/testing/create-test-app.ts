@@ -1,0 +1,41 @@
+import { EventEmitter } from 'node:events';
+import type { Type } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Test } from '@nestjs/testing';
+import { APP_OPTIONS, configureApp } from '#src/app.js';
+import { AppModule } from '#src/app.module.js';
+import { PG_POOL } from '#src/db/database.module.js';
+import { REDIS } from '#src/redis/redis.module.js';
+
+// Healthy stand-ins with only what the server calls, so unit tests open no connection.
+function fakePool(): EventEmitter {
+  return Object.assign(new EventEmitter(), {
+    query: () => Promise.resolve({ rows: [] }),
+    end: () => Promise.resolve(),
+  });
+}
+
+function fakeRedis(): EventEmitter {
+  return Object.assign(new EventEmitter(), {
+    status: 'ready',
+    connect: () => Promise.resolve(),
+    ping: () => Promise.resolve('PONG'),
+    quit: () => Promise.resolve('OK'),
+    disconnect: () => undefined,
+  });
+}
+
+// Tests pass extra modules, such as routes that throw, next to the real application.
+export async function createTestApp(
+  options: { modules?: Type[] } = {},
+): Promise<NestExpressApplication> {
+  const moduleRef = await Test.createTestingModule({
+    imports: [AppModule, ...(options.modules ?? [])],
+  })
+    .overrideProvider(PG_POOL)
+    .useValue(fakePool())
+    .overrideProvider(REDIS)
+    .useValue(fakeRedis())
+    .compile();
+  return configureApp(moduleRef.createNestApplication<NestExpressApplication>(APP_OPTIONS));
+}

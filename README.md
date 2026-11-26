@@ -32,6 +32,12 @@ docker compose stop           # stop, keeping the data
 docker compose down --volumes # stop and delete all local data
 ```
 
+With the services running, apply the database migrations, and again whenever new ones arrive:
+
+```sh
+npm run build && npm run db:migrate -w @flaglab/server
+```
+
 - Ports are bound to `127.0.0.1` only. If you change `POSTGRES_PORT` or `VALKEY_PORT` in `.env`, change the port in `DATABASE_URL` or `REDIS_URL` as well.
 - After a major PostgreSQL upgrade in `compose.yaml`, the old data cannot be read: reset it with `docker compose down --volumes`.
 - Any Redis-compatible server works instead of Valkey, including Redis itself: point `REDIS_URL` at it.

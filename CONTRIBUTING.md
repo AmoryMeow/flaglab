@@ -174,7 +174,7 @@ The rules are in `.oxlintrc.json`; `tests/boundaries.test.ts` checks them for ev
 
 ## Database
 
-- Migrations are generated with Drizzle, checked in, reviewed like code and are forward-only.
+- Migrations are generated with Drizzle, checked in, reviewed like code and are forward-only. A schema change comes with the migration that `npm run db:generate -w @flaglab/server` writes; CI fails when the two differ.
 - Zero-downtime changes use expand and contract:
   1. Add the new column or table.
   2. Deploy code that writes to both and reads from the new one.
