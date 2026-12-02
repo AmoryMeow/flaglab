@@ -4,3 +4,11 @@ export { environmentStateSchema, flagConfigSchema, flagDefinitionSchema } from '
 export { FORMAT_VERSION } from '#src/format-version.js';
 export { attributeNameSchema, keySchema } from '#src/keys.js';
 export { outcomeSchema } from '#src/outcome.js';
+export {
+  createProjectSchema,
+  environmentListSchema,
+  environmentSchema,
+  projectKeySchema,
+  projectListSchema,
+  projectSchema,
+} from '#src/project.js';

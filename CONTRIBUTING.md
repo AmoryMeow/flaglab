@@ -130,6 +130,17 @@ The rules are in `.oxlintrc.json`; `tests/boundaries.test.ts` checks them for ev
 - Logs are structured JSON with a request ID. No personal data, secrets or flag evaluation contexts in logs.
 - Comments explain _why_, not _what_.
 
+### REST conventions
+
+Every resource under `/api/v1` follows these rules, so clients handle all of them the same way:
+
+- A list answers an object, `{ "items": [...] }`, never a bare array, so pagination can be added without breaking clients.
+- Field names are camelCase. Timestamps are ISO 8601 in UTC as `Date.toISOString()` writes them, for example `createdAt`.
+- A resource with a natural key, such as a project, is addressed by that key in paths, and its internal UUID is not exposed.
+- `201 Created` carries a `Location` header with the path of the new resource.
+- Errors are Problem Details with a resource-specific code where a client can act on it, such as `PROJECT_NOT_FOUND` or `PROJECT_KEY_TAKEN`, next to the generic codes. New codes may appear, so clients handle a code they do not know.
+- Request and response schemas live in `packages/contracts`; the server validates requests and describes responses with them.
+
 ### Formatting and linting
 
 - oxlint and Prettier are the source of truth; formatting is never discussed in review.
