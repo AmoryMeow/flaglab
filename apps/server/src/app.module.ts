@@ -5,6 +5,7 @@ import { HealthModule } from '#src/health/health.module.js';
 import { LoggingModule } from '#src/logging/logging.module.js';
 import { ErrorsModule } from '#src/errors/errors.module.js';
 import { OpenApiModule } from '#src/openapi/openapi.module.js';
+import { ProjectsModule } from '#src/projects/projects.module.js';
 import { RedisModule } from '#src/redis/redis.module.js';
 
 @Module({
@@ -16,6 +17,7 @@ import { RedisModule } from '#src/redis/redis.module.js';
     ErrorsModule,
     HealthModule,
     OpenApiModule,
+    ProjectsModule,
   ],
 })
 export class AppModule {}
