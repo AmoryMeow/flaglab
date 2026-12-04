@@ -14,7 +14,9 @@ console.log('RESULT ' + JSON.stringify(await response.json()));
 await app.close();
 `;
 
-it('the built application injects its providers', async () => {
+// Starting a Node process with the whole built server takes about 3 s, and longer while the other
+// test files run in parallel.
+it('the built application injects its providers', { timeout: 20_000 }, async () => {
   const { PORT: _port, LOG_LEVEL: _logLevel, NODE_OPTIONS: _options, ...env } = process.env;
   const { stdout } = await promisify(execFile)(
     process.execPath,
