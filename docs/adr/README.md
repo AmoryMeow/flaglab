@@ -13,3 +13,4 @@ Decisions that are hard to reverse — the data model, public APIs, the configur
 | [0003 Evaluation semantics](0003-evaluation-semantics.md)                   | accepted |
 | [0004 Flag key in the configuration](0004-flag-key-in-configuration.md)     | accepted |
 | [0005 Checking a flag's minFormatVersion](0005-min-format-version-check.md) | accepted |
+| [0006 API keys](0006-api-keys.md)                                           | accepted |

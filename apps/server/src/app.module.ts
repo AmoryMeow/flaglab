@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { ApiKeysModule } from '#src/api-keys/api-keys.module.js';
 import { ConfigModule } from '#src/config/config.module.js';
 import { DatabaseModule } from '#src/db/database.module.js';
 import { HealthModule } from '#src/health/health.module.js';
@@ -18,6 +19,7 @@ import { RedisModule } from '#src/redis/redis.module.js';
     HealthModule,
     OpenApiModule,
     ProjectsModule,
+    ApiKeysModule,
   ],
 })
 export class AppModule {}

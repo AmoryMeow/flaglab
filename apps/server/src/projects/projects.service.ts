@@ -1,5 +1,5 @@
 import { Inject, Injectable } from '@nestjs/common';
-import { asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { DATABASE, type Database } from '#src/db/database.module.js';
 import { isUniqueViolation } from '#src/db/errors.js';
 import { environments, projects } from '#src/db/schema/index.js';
@@ -57,6 +57,14 @@ export class ProjectsService {
 
   async find(key: string): Promise<ProjectRow | undefined> {
     const rows = await this.db.select().from(projects).where(eq(projects.key, key));
+    return rows[0];
+  }
+
+  async findEnvironment(projectId: string, key: string): Promise<EnvironmentRow | undefined> {
+    const rows = await this.db
+      .select()
+      .from(environments)
+      .where(and(eq(environments.projectId, projectId), eq(environments.key, key)));
     return rows[0];
   }
 
