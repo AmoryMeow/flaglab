@@ -5,6 +5,7 @@ import { type ApiKeyType, generateApiKey } from '#src/api-keys/api-key-secret.js
 import { DATABASE, type Database } from '#src/db/database.module.js';
 import { apiKeys, environments } from '#src/db/schema/index.js';
 import { ProblemException } from '#src/errors/problem.js';
+import type { SdkClient } from '#src/sdk/sdk-client.js';
 
 export type ApiKeyRow = typeof apiKeys.$inferSelect;
 
@@ -63,6 +64,19 @@ export class ApiKeysService {
       .select()
       .from(apiKeys)
       .where(and(eq(apiKeys.environmentId, environmentId), eq(apiKeys.id, id)));
+    return rows[0];
+  }
+
+  async findActiveByHash(keyHash: Buffer): Promise<SdkClient | undefined> {
+    const rows = await this.db
+      .select({
+        projectId: environments.projectId,
+        environmentId: apiKeys.environmentId,
+        keyType: apiKeys.type,
+      })
+      .from(apiKeys)
+      .innerJoin(environments, eq(environments.id, apiKeys.environmentId))
+      .where(and(eq(apiKeys.keyHash, keyHash), isNull(apiKeys.revokedAt)));
     return rows[0];
   }
 
