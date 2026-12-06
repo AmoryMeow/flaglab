@@ -128,3 +128,23 @@ describe('rotating a key', () => {
     await expect(service.rotate(ENVIRONMENT_ID, KEY_ID)).rejects.toThrow('returned no row');
   });
 });
+
+describe('finding the client of a key by its hash', () => {
+  it('returns the project, environment and type of a key that is not revoked', async () => {
+    const projectId = '00000000-0000-4000-8000-000000000001';
+    const { service, statements } = serviceAnswering({
+      existing: [[projectId, ENVIRONMENT_ID, 'client']],
+    });
+    await expect(service.findActiveByHash(Buffer.alloc(32))).resolves.toEqual({
+      projectId,
+      environmentId: ENVIRONMENT_ID,
+      keyType: 'client',
+    });
+    expect(statements.at(-1)).toMatch(/"revoked_at" is null/);
+  });
+
+  it('returns undefined for a hash it does not find', async () => {
+    const { service } = serviceAnswering({ existing: [] });
+    await expect(service.findActiveByHash(Buffer.alloc(32))).resolves.toBeUndefined();
+  });
+});

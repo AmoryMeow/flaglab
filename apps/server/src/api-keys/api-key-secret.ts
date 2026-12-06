@@ -19,3 +19,12 @@ export function generateApiKey(type: ApiKeyType): GeneratedApiKey {
 export function hashApiKey(key: string): Buffer {
   return createHash('sha256').update(key).digest();
 }
+
+const KEY_FORMAT = new RegExp(
+  `^(?:${Object.values(API_KEY_PREFIXES).join('|')})[A-Za-z0-9_-]{43}$`,
+);
+
+// A string outside the format cannot be a key, so it is rejected without a lookup.
+export function isApiKeyFormat(key: string): boolean {
+  return KEY_FORMAT.test(key);
+}

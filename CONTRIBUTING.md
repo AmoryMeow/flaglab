@@ -134,6 +134,7 @@ The rules are in `.oxlintrc.json`; `tests/boundaries.test.ts` checks them for ev
 
 Every resource under `/api/v1` follows these rules, so clients handle all of them the same way:
 
+- Paths are lowercase and matched case-sensitively: `/API/v1/projects` is not found.
 - A list answers an object, `{ "items": [...] }`, never a bare array, so pagination can be added without breaking clients.
 - Field names are camelCase. Timestamps are ISO 8601 in UTC as `Date.toISOString()` writes them, for example `createdAt`.
 - A resource with a natural key, such as a project, is addressed by that key in paths, and its internal UUID is not exposed.

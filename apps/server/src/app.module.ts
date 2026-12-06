@@ -8,6 +8,7 @@ import { ErrorsModule } from '#src/errors/errors.module.js';
 import { OpenApiModule } from '#src/openapi/openapi.module.js';
 import { ProjectsModule } from '#src/projects/projects.module.js';
 import { RedisModule } from '#src/redis/redis.module.js';
+import { SdkModule } from '#src/sdk/sdk.module.js';
 
 @Module({
   imports: [
@@ -20,6 +21,7 @@ import { RedisModule } from '#src/redis/redis.module.js';
     OpenApiModule,
     ProjectsModule,
     ApiKeysModule,
+    SdkModule,
   ],
 })
 export class AppModule {}

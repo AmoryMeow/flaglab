@@ -1,6 +1,7 @@
 import type { NestApplicationOptions } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import type { NestExpressApplication } from '@nestjs/platform-express';
+import { ExpressAdapter, type NestExpressApplication } from '@nestjs/platform-express';
+import express from 'express';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from '#src/app.module.js';
 import { useJsonBody } from '#src/errors/json-body.js';
@@ -17,8 +18,20 @@ export const APP_OPTIONS: NestApplicationOptions = {
   bodyParser: false,
 };
 
+// The adapter creates the Express router when it is built, and the router keeps the routing
+// settings of that moment, so they are set on the instance first.
+export function createAdapter(): ExpressAdapter {
+  const instance = express();
+  // Paths are lowercase. Another spelling must not reach a route, or it would also slip past a
+  // guard that checks a path prefix, such as the SDK guard.
+  instance.set('case sensitive routing', true);
+  return new ExpressAdapter(instance);
+}
+
 export async function createApp(): Promise<NestExpressApplication> {
-  return configureApp(await NestFactory.create<NestExpressApplication>(AppModule, APP_OPTIONS));
+  return configureApp(
+    await NestFactory.create<NestExpressApplication>(AppModule, createAdapter(), APP_OPTIONS),
+  );
 }
 
 // Shared with the tests, which build the application with replaced providers.

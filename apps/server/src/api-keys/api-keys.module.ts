@@ -8,5 +8,6 @@ import { ProjectsModule } from '#src/projects/projects.module.js';
   imports: [DatabaseModule, ProjectsModule],
   controllers: [ApiKeysController],
   providers: [ApiKeysService],
+  exports: [ApiKeysService],
 })
 export class ApiKeysModule {}

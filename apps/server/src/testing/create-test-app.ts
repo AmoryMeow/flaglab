@@ -2,7 +2,7 @@ import { EventEmitter } from 'node:events';
 import type { Type } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
-import { APP_OPTIONS, configureApp } from '#src/app.js';
+import { APP_OPTIONS, configureApp, createAdapter } from '#src/app.js';
 import { AppModule } from '#src/app.module.js';
 import { PG_POOL } from '#src/db/database.module.js';
 import { REDIS } from '#src/redis/redis.module.js';
@@ -37,5 +37,7 @@ export async function createTestApp(
     .overrideProvider(REDIS)
     .useValue(fakeRedis())
     .compile();
-  return configureApp(moduleRef.createNestApplication<NestExpressApplication>(APP_OPTIONS));
+  return configureApp(
+    moduleRef.createNestApplication<NestExpressApplication>(createAdapter(), APP_OPTIONS),
+  );
 }
