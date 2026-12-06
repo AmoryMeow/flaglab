@@ -97,6 +97,7 @@ beforeAll(async () => {
 let service: {
   create: MockInstance<FlagsService['create']>;
   find: MockInstance<FlagsService['find']>;
+  update: MockInstance<FlagsService['update']>;
 };
 
 beforeEach(() => {
@@ -104,6 +105,7 @@ beforeEach(() => {
   service = {
     create: vi.spyOn(flags, 'create').mockResolvedValue(FOUND),
     find: vi.spyOn(flags, 'find').mockResolvedValue(FOUND),
+    update: vi.spyOn(flags, 'update').mockResolvedValue(FOUND),
   };
 });
 
@@ -114,7 +116,7 @@ afterAll(async () => {
 });
 
 async function call(
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'PATCH',
   path: string,
   body?: unknown,
 ): Promise<{ status: number; headers: Headers; body: unknown }> {
@@ -192,5 +194,49 @@ describe('the flags controller', () => {
     expect(reply.status).toBe(404);
     expect(reply.body).toMatchObject({ code: 'PROJECT_NOT_FOUND' });
     expect(service.find).not.toHaveBeenCalled();
+  });
+
+  it('updates a flag of the project of the path with the validated body', async () => {
+    const reply = await call('PATCH', '/cartly/flags/new-checkout', {
+      name: ' Renamed ',
+      owner: null,
+    });
+    expect(service.update).toHaveBeenCalledWith(PROJECT.id, 'new-checkout', {
+      name: 'Renamed',
+      owner: null,
+    });
+    expect(reply.status).toBe(200);
+    expect(reply.body).toEqual(SHOWN);
+  });
+
+  it.each([
+    ['an empty body', {}],
+    ['a key', { key: 'renamed' }],
+    ['an unknown field', { enabled: true }],
+  ])(
+    'answers 400 VALIDATION_FAILED to an update with %s without updating',
+    async (_label, body) => {
+      const reply = await call('PATCH', '/cartly/flags/new-checkout', body);
+      expect(reply.status).toBe(400);
+      expect(reply.body).toMatchObject({ code: 'VALIDATION_FAILED' });
+      expect(service.update).not.toHaveBeenCalled();
+    },
+  );
+
+  it('answers 404 FLAG_NOT_FOUND to an update of a flag the project does not have', async () => {
+    service.update.mockResolvedValue(undefined);
+    const reply = await call('PATCH', '/cartly/flags/nope', { name: 'Renamed' });
+    expect(reply.status).toBe(404);
+    expect(reply.body).toMatchObject({ code: 'FLAG_NOT_FOUND' });
+  });
+
+  it('answers 404 to an update of a key outside the key format or in an unknown project', async () => {
+    expect(
+      (await call('PATCH', '/cartly/flags/New-Checkout', { name: 'Renamed' })).body,
+    ).toMatchObject({ status: 404, code: 'FLAG_NOT_FOUND' });
+    expect(
+      (await call('PATCH', '/nope/flags/new-checkout', { name: 'Renamed' })).body,
+    ).toMatchObject({ status: 404, code: 'PROJECT_NOT_FOUND' });
+    expect(service.update).not.toHaveBeenCalled();
   });
 });

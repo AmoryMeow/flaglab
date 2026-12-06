@@ -67,7 +67,7 @@ export const flagConfigSchema = z
   ])
   .superRefine(checkReferences) satisfies z.ZodType<FlagConfig>;
 
-function referencedVariants(outcome: Outcome): string[] {
+export function referencedVariants(outcome: Outcome): string[] {
   return outcome.kind === 'variant'
     ? [outcome.variant]
     : outcome.splits.map((split) => split.variant);
@@ -76,21 +76,12 @@ function referencedVariants(outcome: Outcome): string[] {
 export type IssuePath = (string | number)[];
 export type ReportIssue = (path: IssuePath, message: string) => void;
 
-// Shared by the configuration and the requests that create or change a flag.
-export function checkVariants(
-  flag: {
-    readonly type: string;
-    readonly variants: readonly { readonly key: string; readonly value: string | boolean }[];
-    readonly offVariant: string;
-  },
-  outcomes: readonly { readonly outcome: Outcome; readonly path: IssuePath }[],
-  issue: ReportIssue,
-): void {
-  const declared = new Set(flag.variants.map((variant) => variant.key));
+type VariantList = readonly { readonly key: string; readonly value: string | boolean }[];
 
+export function checkVariantList(variants: VariantList, issue: ReportIssue): void {
   const keys = new Set<string>();
   const values = new Set<string | boolean>();
-  for (const [index, variant] of flag.variants.entries()) {
+  for (const [index, variant] of variants.entries()) {
     if (keys.has(variant.key)) {
       issue(['variants', index, 'key'], `Variant key ${variant.key} is used twice`);
     }
@@ -100,7 +91,18 @@ export function checkVariants(
     keys.add(variant.key);
     values.add(variant.value);
   }
+}
 
+// Shared by the configuration and the requests that create or change a flag.
+export function checkVariants(
+  flag: { readonly type: string; readonly variants: VariantList; readonly offVariant: string },
+  outcomes: readonly { readonly outcome: Outcome; readonly path: IssuePath }[],
+  issue: ReportIssue,
+): void {
+  const declared = new Set(flag.variants.map((variant) => variant.key));
+  checkVariantList(flag.variants, issue);
+
+  const values = new Set(flag.variants.map((variant) => variant.value));
   if (flag.type === 'boolean' && (flag.variants.length !== 2 || values.size !== 2)) {
     issue(['variants'], 'A boolean flag has exactly two variants, true and false');
   }

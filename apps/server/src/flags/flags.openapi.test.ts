@@ -72,4 +72,19 @@ describe('the flags API in the OpenAPI document', () => {
       },
     });
   });
+
+  it('describes updating a flag, with its request, response and errors', () => {
+    const operation = doc.paths['/api/v1/projects/{key}/flags/{flag}']?.patch;
+    expect(operation?.requestBody).toMatchObject({
+      content: { 'application/json': { schema: { $ref: '#/components/schemas/UpdateFlag' } } },
+    });
+    expect(operation?.responses['200']).toMatchObject(flag);
+    for (const status of ['400', '404', '409']) {
+      expect(operation?.responses[status]).toMatchObject(problem);
+    }
+    expect(doc.components?.schemas?.['UpdateFlag']).toMatchObject({
+      additionalProperties: false,
+      description: expect.stringContaining('null clears'),
+    });
+  });
 });

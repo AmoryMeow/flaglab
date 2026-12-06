@@ -61,7 +61,7 @@ const STATE_ROWS = [
   ['production', false, null, OUTCOME],
 ];
 
-type Answers = { inserted?: unknown[]; found?: unknown[]; failure?: Error };
+type Answers = { inserted?: unknown[]; found?: unknown[]; outcomes?: unknown[]; failure?: Error };
 
 function uniqueViolation(constraint: string): DatabaseError {
   return Object.assign(new DatabaseError('duplicate key value', 0, 'error'), {
@@ -72,7 +72,12 @@ function uniqueViolation(constraint: string): DatabaseError {
 
 // A pool that answers each statement by the table it reads or writes and records what ran, with
 // the parameters of each; Drizzle runs both plain queries and transactions on it.
-function serviceAnswering({ inserted = [FLAG_ROW], found = [FLAG_ROW], failure }: Answers): {
+function serviceAnswering({
+  inserted = [FLAG_ROW],
+  found = [FLAG_ROW],
+  outcomes = [],
+  failure,
+}: Answers): {
   service: FlagsService;
   statements: { text: string; values: unknown[] }[];
 } {
@@ -89,7 +94,9 @@ function serviceAnswering({ inserted = [FLAG_ROW], found = [FLAG_ROW], failure }
       : text.includes('from "environments"')
         ? ENVIRONMENT_IDS.map((id) => [id])
         : text.includes('from "flag_environments"')
-          ? STATE_ROWS
+          ? text.includes('"enabled"')
+            ? STATE_ROWS
+            : outcomes
           : text.includes('from "flags"')
             ? found
             : [];
@@ -173,5 +180,118 @@ describe('finding a flag', () => {
     const { service, statements } = serviceAnswering({ found: [] });
     await expect(service.find(PROJECT_ID, 'nope')).resolves.toBeUndefined();
     expect(statements.some(({ text }) => text.includes('from "flag_environments"'))).toBe(false);
+  });
+});
+
+const STRING_ROW = [
+  FLAG_ID,
+  PROJECT_ID,
+  'layout',
+  'Layout',
+  null,
+  null,
+  'string',
+  'admin',
+  [
+    { key: 'a', value: 'A' },
+    { key: 'b', value: 'B' },
+    { key: 'c', value: 'C' },
+  ],
+  'a',
+  'Jm3x0pQe5kq9VZb1n2sT4w',
+  null,
+  '2026-12-06 10:00:00+00',
+];
+
+const variantsWithout = (removed: string) =>
+  [
+    { key: 'a', value: 'A' },
+    { key: 'b', value: 'B' },
+    { key: 'c', value: 'C' },
+  ].filter(({ key }) => key !== removed);
+
+const updated = (statements: { text: string }[]): string | undefined =>
+  statements.find(({ text }) => text.startsWith('update "flags"'))?.text;
+
+describe('updating a flag', () => {
+  it('locks the flag before it checks anything, and writes only the fields it was sent', async () => {
+    const { service, statements } = serviceAnswering({ found: [STRING_ROW] });
+    await service.update(PROJECT_ID, 'layout', { name: 'Renamed' });
+    const lock = statements.findIndex(({ text }) => text.endsWith('for update'));
+    expect(lock).toBeGreaterThanOrEqual(0);
+    expect(statements.findIndex(({ text }) => text.startsWith('update "flags"'))).toBeGreaterThan(
+      lock,
+    );
+    expect(updated(statements)).toMatch(/set "name" = \$1 where/);
+  });
+
+  it('returns undefined and writes nothing when the project has no such flag', async () => {
+    const { service, statements } = serviceAnswering({ found: [] });
+    await expect(service.update(PROJECT_ID, 'nope', { name: 'X' })).resolves.toBeUndefined();
+    expect(updated(statements)).toBeUndefined();
+  });
+
+  it.each([
+    [
+      'an archived flag',
+      [...STRING_ROW.slice(0, 11), '2026-12-06 11:00:00+00', STRING_ROW[12]],
+      { name: 'X' },
+      new ProblemException(409, 'FLAG_ARCHIVED'),
+    ],
+    [
+      'variants for a boolean flag',
+      FLAG_ROW,
+      { variants: variantsWithout('c') },
+      new ProblemException(400, 'BOOLEAN_VARIANTS_FIXED'),
+    ],
+    [
+      'an off variant the flag does not declare',
+      STRING_ROW,
+      { offVariant: 'z' },
+      new ProblemException(400, 'UNKNOWN_VARIANT', 'Variant z is not declared'),
+    ],
+    [
+      'removing the off variant it keeps',
+      STRING_ROW,
+      { variants: variantsWithout('a') },
+      new ProblemException(409, 'VARIANT_IN_USE', 'Variant a is the off variant'),
+    ],
+  ])('refuses %s and writes nothing', async (_label, row, input, problem) => {
+    const { service, statements } = serviceAnswering({ found: [row] });
+    await expect(service.update(PROJECT_ID, 'layout', input)).rejects.toEqual(problem);
+    expect(updated(statements)).toBeUndefined();
+  });
+
+  it('refuses to remove a variant a rollout in some environment uses, even at weight 0', async () => {
+    const rollout = {
+      kind: 'rollout',
+      bucketingKey: 'userId',
+      splits: [
+        { variant: 'b', weight: 10000 },
+        { variant: 'c', weight: 0 },
+      ],
+    };
+    const { service, statements } = serviceAnswering({
+      found: [STRING_ROW],
+      outcomes: [
+        ['dev', { kind: 'variant', variant: 'b' }],
+        ['production', rollout],
+      ],
+    });
+    await expect(
+      service.update(PROJECT_ID, 'layout', { variants: variantsWithout('c') }),
+    ).rejects.toEqual(
+      new ProblemException(409, 'VARIANT_IN_USE', 'Variant c is the default outcome in production'),
+    );
+    expect(updated(statements)).toBeUndefined();
+  });
+
+  it('removes the old off variant when the request names a new one', async () => {
+    const { service, statements } = serviceAnswering({
+      found: [STRING_ROW],
+      outcomes: [['production', { kind: 'variant', variant: 'b' }]],
+    });
+    await service.update(PROJECT_ID, 'layout', { variants: variantsWithout('a'), offVariant: 'c' });
+    expect(updated(statements)).toMatch(/set "variants" = \$1, "off_variant" = \$2 where/);
   });
 });

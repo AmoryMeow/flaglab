@@ -14,7 +14,11 @@ let logs: ReturnType<typeof captureLogs>;
 type Reply = { status: number; headers: Headers; body: unknown };
 type Flag = z.output<typeof flagSchema>;
 
-async function call(method: 'GET' | 'POST', path: string, body?: unknown): Promise<Reply> {
+async function call(
+  method: 'GET' | 'POST' | 'PATCH',
+  path: string,
+  body?: unknown,
+): Promise<Reply> {
   const response = await fetch(`${base}${path}`, {
     method,
     ...(body === undefined
@@ -218,5 +222,166 @@ describe('the flags API', () => {
     });
     expect(reply.status).toBe(404);
     expect(reply.body).toMatchObject({ code: 'PROJECT_NOT_FOUND' });
+  });
+});
+
+const layout = (key: string) => ({
+  type: 'string',
+  key,
+  name: 'Layout',
+  variants: [
+    { key: 'a', value: 'A' },
+    { key: 'b', value: 'B' },
+    { key: 'c', value: 'C' },
+  ],
+  offVariant: 'a',
+  defaultOutcome: { kind: 'variant', variant: 'b' },
+});
+
+const patch = (key: string, body: unknown): Promise<Reply> =>
+  call('PATCH', `${flagsPath()}/${key}`, body);
+
+const keysOf = (flag: Flag): string[] => flag.variants.map((variant) => variant.key);
+
+async function query(text: string): Promise<void> {
+  const client = new Client({ connectionString: testServices().databaseUrl });
+  await client.connect();
+  try {
+    await client.query(text);
+  } finally {
+    await client.end();
+  }
+}
+
+describe('updating a flag', () => {
+  it('changes the fields it is sent, clears the ones sent as null and keeps the others', async () => {
+    await create({
+      type: 'boolean',
+      key: 'patch-fields',
+      name: 'Fields',
+      description: 'Text',
+      owner: 'Team',
+    });
+    const reply = await patch('patch-fields', { name: '  Renamed  ', description: null });
+    expect(reply.status).toBe(200);
+    expect(reply.body).toMatchObject({ name: 'Renamed', description: null, owner: 'Team' });
+    expect((await call('GET', `${flagsPath()}/patch-fields`)).body).toEqual(reply.body);
+  });
+
+  it('replaces the variants of a string flag: a new value, a new variant, an unused one removed', async () => {
+    await create(layout('patch-variants'));
+    const variants = [
+      { key: 'a', value: 'A2' },
+      { key: 'b', value: 'B' },
+      { key: 'd', value: 'D' },
+    ];
+    const reply = await patch('patch-variants', { variants, offVariant: 'd' });
+    expect(reply.status).toBe(200);
+    expect(reply.body).toMatchObject({ variants, offVariant: 'd' });
+  });
+
+  it('removes the old off variant when the request names a new one', async () => {
+    await create(layout('patch-off'));
+    const reply = await patch('patch-off', {
+      variants: layout('').variants.slice(1),
+      offVariant: 'c',
+    });
+    expect(reply.status).toBe(200);
+    expect(reply.body).toMatchObject({ offVariant: 'c' });
+  });
+
+  it('answers 409 VARIANT_IN_USE for a variant a default outcome uses, and changes nothing', async () => {
+    await create(layout('patch-outcome'));
+    const reply = await patch('patch-outcome', {
+      name: 'Renamed',
+      variants: [layout('').variants[0], layout('').variants[2]],
+    });
+    expect(reply.status).toBe(409);
+    expect(reply.body).toMatchObject({
+      code: 'VARIANT_IN_USE',
+      detail: expect.stringMatching(
+        /^Variant b is the default outcome in (dev|staging|production)$/,
+      ),
+    });
+    const flag = flagSchema.parse((await call('GET', `${flagsPath()}/patch-outcome`)).body);
+    expect({ name: flag.name, variants: keysOf(flag) }).toEqual({
+      name: 'Layout',
+      variants: ['a', 'b', 'c'],
+    });
+  });
+
+  it('answers 409 VARIANT_IN_USE for the off variant when the request keeps it', async () => {
+    await create(layout('patch-keep-off'));
+    const reply = await patch('patch-keep-off', { variants: layout('').variants.slice(1) });
+    expect(reply.status).toBe(409);
+    expect(reply.body).toMatchObject({
+      code: 'VARIANT_IN_USE',
+      detail: 'Variant a is the off variant',
+    });
+  });
+
+  it('answers 400 UNKNOWN_VARIANT for an off variant the flag does not declare', async () => {
+    await create(layout('patch-unknown'));
+    const reply = await patch('patch-unknown', { offVariant: 'z' });
+    expect(reply.status).toBe(400);
+    expect(reply.body).toMatchObject({ code: 'UNKNOWN_VARIANT' });
+  });
+
+  it('changes the off variant of a boolean flag but never its variants', async () => {
+    await create({ type: 'boolean', key: 'patch-boolean', name: 'Boolean' });
+    expect((await patch('patch-boolean', { offVariant: 'true' })).body).toMatchObject({
+      offVariant: 'true',
+    });
+    expect((await patch('patch-boolean', { offVariant: 'off' })).body).toMatchObject({
+      status: 400,
+      code: 'UNKNOWN_VARIANT',
+    });
+    expect(
+      (await patch('patch-boolean', { variants: layout('').variants.slice(0, 2) })).body,
+    ).toMatchObject({ status: 400, code: 'BOOLEAN_VARIANTS_FIXED' });
+  });
+
+  it.each([
+    ['an empty body', {}],
+    ['a key', { key: 'renamed' }],
+    ['a type', { type: 'string' }],
+  ])('answers 400 VALIDATION_FAILED for %s', async (_label, body) => {
+    const reply = await patch('new-checkout', body);
+    expect(reply.status).toBe(400);
+    expect(reply.body).toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+
+  it.each([
+    ['an unknown project', '/projects/nope/flags/new-checkout', 'PROJECT_NOT_FOUND'],
+    ['an unknown flag', '/projects/cartly/flags/nope', 'FLAG_NOT_FOUND'],
+    ['a flag key outside the key format', '/projects/cartly/flags/New-Checkout', 'FLAG_NOT_FOUND'],
+  ])('answers 404 for %s', async (_label, path, code) => {
+    const reply = await call('PATCH', path, { name: 'Renamed' });
+    expect(reply.status).toBe(404);
+    expect(reply.body).toMatchObject({ code });
+  });
+
+  // Archiving arrives with a later endpoint, so the flag is archived in the database here.
+  it('answers 409 FLAG_ARCHIVED for an archived flag', async () => {
+    await create({ type: 'boolean', key: 'patch-archived', name: 'Archived' });
+    await query(`UPDATE flags SET archived_at = now() WHERE key = 'patch-archived'`);
+    const reply = await patch('patch-archived', { name: 'Renamed' });
+    expect(reply.status).toBe(409);
+    expect(reply.body).toMatchObject({ code: 'FLAG_ARCHIVED' });
+  });
+
+  // Each request alone is valid; together they would leave an off variant that is not declared.
+  it('never lets concurrent updates leave an undeclared off variant', async () => {
+    for (const round of [1, 2, 3, 4, 5]) {
+      const key = `patch-race-${String(round)}`;
+      await create(layout(key));
+      const replies = await Promise.all([
+        patch(key, { variants: layout('').variants.slice(0, 2) }),
+        patch(key, { offVariant: 'c' }),
+      ]);
+      expect(replies.filter(({ status }) => status === 200)).toHaveLength(1);
+      const flag = flagSchema.parse((await call('GET', `${flagsPath()}/${key}`)).body);
+      expect(keysOf(flag)).toContain(flag.offVariant);
+    }
   });
 });

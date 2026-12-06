@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { createFlagSchema, flagSchema, outcomeRequestSchema, outcomeSchema } from '#src/index.js';
+import {
+  createFlagSchema,
+  flagSchema,
+  outcomeRequestSchema,
+  outcomeSchema,
+  referencedVariants,
+  updateFlagSchema,
+} from '#src/index.js';
 
 const booleanFlag = { type: 'boolean', key: 'new-checkout', name: 'New checkout' };
 
@@ -247,5 +254,53 @@ describe('an outcome in a request', () => {
     ],
   ])('is a valid outcome of the configuration format: %s', (_label, outcome) => {
     expect(outcomeSchema.parse(outcomeRequestSchema.parse(outcome))).toEqual(outcome);
+  });
+});
+
+describe('the update flag request', () => {
+  it.each([
+    ['a name, trimmed', { name: '  New name  ' }, { name: 'New name' }],
+    ['null to clear the description and the owner', { description: null, owner: null }, null],
+    ['an off variant', { offVariant: 'steps' }, null],
+    ['a new list of variants', { variants: stringFlag.variants }, null],
+  ])('takes %s', (_label, body, parsed) => {
+    expect(updateFlagSchema.parse(body)).toEqual(parsed ?? body);
+  });
+
+  it.each([
+    ['an empty body', {}],
+    ['a key', { key: 'renamed' }],
+    ['a type', { type: 'string' }],
+    ['an unknown field', { enabled: true }],
+    ['a null name', { name: null }],
+    ['a blank description', { description: ' ' }],
+    ['an off variant outside the key format', { offVariant: 'Steps' }],
+    ['one variant', { variants: [stringFlag.variants[0]] }],
+    [
+      'a variant key used twice',
+      { variants: [stringFlag.variants[0], { key: 'one-page', value: 'Steps' }] },
+    ],
+    [
+      'a variant value used twice',
+      { variants: [stringFlag.variants[0], { key: 'steps', value: 'One page' }] },
+    ],
+  ])('rejects %s', (_label, body) => {
+    expect(updateFlagSchema.safeParse(body).success).toBe(false);
+  });
+});
+
+describe('the variants an outcome refers to', () => {
+  it('are the variant of a fixed outcome and every variant of a rollout, weight 0 included', () => {
+    expect(referencedVariants({ kind: 'variant', variant: 'steps' })).toEqual(['steps']);
+    expect(
+      referencedVariants({
+        kind: 'rollout',
+        bucketingKey: 'userId',
+        splits: [
+          { variant: 'true', weight: 10000 },
+          { variant: 'false', weight: 0 },
+        ],
+      }),
+    ).toEqual(['true', 'false']);
   });
 });

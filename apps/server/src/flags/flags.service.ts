@@ -1,6 +1,11 @@
 import { randomBytes } from 'node:crypto';
 import { Inject, Injectable } from '@nestjs/common';
-import { BOOLEAN_FLAG_VARIANTS, type createFlagSchema } from '@flaglab/contracts';
+import {
+  BOOLEAN_FLAG_VARIANTS,
+  type createFlagSchema,
+  referencedVariants,
+  type updateFlagSchema,
+} from '@flaglab/contracts';
 import { and, asc, eq } from 'drizzle-orm';
 import type { z } from 'zod';
 import { DATABASE, type Database } from '#src/db/database.module.js';
@@ -10,6 +15,7 @@ import { ProblemException } from '#src/errors/problem.js';
 
 export type FlagRow = typeof flags.$inferSelect;
 export type CreateFlagInput = z.output<typeof createFlagSchema>;
+export type UpdateFlagInput = z.output<typeof updateFlagSchema>;
 
 /** The state of a flag in one environment, with the environment's key. */
 export type FlagState = {
@@ -73,6 +79,86 @@ export class FlagsService {
       throw new Error('The flag just created was not found');
     }
     return created;
+  }
+
+  async update(
+    projectId: string,
+    key: string,
+    input: UpdateFlagInput,
+  ): Promise<FlagWithStates | undefined> {
+    const found = await this.db.transaction(async (tx) => {
+      const [flag] = await tx
+        .select()
+        .from(flags)
+        .where(and(eq(flags.projectId, projectId), eq(flags.key, key)))
+        .for('update');
+      if (flag === undefined) {
+        return false;
+      }
+
+      if (flag.archivedAt !== null) {
+        throw new ProblemException(409, 'FLAG_ARCHIVED');
+      }
+
+      if (flag.type === 'boolean' && input.variants !== undefined) {
+        throw new ProblemException(400, 'BOOLEAN_VARIANTS_FIXED');
+      }
+
+      const variants = input.variants ?? flag.variants;
+      const declared = new Set(variants.map((variant) => variant.key));
+
+      if (input.offVariant !== undefined && !declared.has(input.offVariant)) {
+        throw new ProblemException(
+          400,
+          'UNKNOWN_VARIANT',
+          `Variant ${input.offVariant} is not declared`,
+        );
+      }
+
+      if (input.offVariant === undefined && !declared.has(flag.offVariant)) {
+        throw new ProblemException(
+          409,
+          'VARIANT_IN_USE',
+          `Variant ${flag.offVariant} is the off variant`,
+        );
+      }
+
+      const outcomes = await tx
+        .select({ environment: environments.key, defaultOutcome: flagEnvironments.defaultOutcome })
+        .from(flagEnvironments)
+        .innerJoin(environments, eq(environments.id, flagEnvironments.environmentId))
+        .where(eq(flagEnvironments.flagId, flag.id));
+
+      for (const row of outcomes) {
+        for (const variant of referencedVariants(row.defaultOutcome)) {
+          if (!declared.has(variant)) {
+            throw new ProblemException(
+              409,
+              'VARIANT_IN_USE',
+              `Variant ${variant} is the default outcome in ${row.environment}`,
+            );
+          }
+        }
+      }
+
+      await tx
+        .update(flags)
+        .set({
+          name: input.name,
+          description: input.description,
+          owner: input.owner,
+          variants: input.variants,
+          offVariant: input.offVariant,
+        })
+        .where(eq(flags.id, flag.id));
+
+      return true;
+    });
+    if (!found) {
+      return undefined;
+    }
+
+    return this.find(projectId, key);
   }
 
   async find(projectId: string, key: string): Promise<FlagWithStates | undefined> {

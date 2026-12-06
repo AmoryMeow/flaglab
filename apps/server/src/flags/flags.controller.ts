@@ -1,6 +1,12 @@
-import { Body, Controller, Get, Param, Post, Res } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Res } from '@nestjs/common';
 import { ApiBody, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
-import { createFlagSchema, flagSchema, keySchema, projectKeySchema } from '@flaglab/contracts';
+import {
+  createFlagSchema,
+  flagSchema,
+  keySchema,
+  projectKeySchema,
+  updateFlagSchema,
+} from '@flaglab/contracts';
 import type { Response } from 'express';
 import { createZodDto } from 'nestjs-zod';
 import type { z } from 'zod';
@@ -17,6 +23,7 @@ import { type ProjectRow, ProjectsService } from '#src/projects/projects.service
 // A class cannot extend the DTO of a union, so `body` has no DTO class for the global pipe to find in
 // its metadata. The pipe on @Body validates it instead, and @ApiBody describes it.
 const CreateFlagDto = createZodDto(createFlagSchema);
+class UpdateFlagDto extends createZodDto(updateFlagSchema) {}
 class FlagDto extends createZodDto(flagSchema) {}
 
 type Flag = z.output<typeof flagSchema>;
@@ -81,6 +88,32 @@ export class FlagsController {
     }
 
     return toFlag(found);
+  }
+
+  @Patch(':flag')
+  @ApiOkResponse({ type: FlagDto })
+  @ApiProblemResponse(
+    400,
+    'The request is invalid: VALIDATION_FAILED, BOOLEAN_VARIANTS_FIXED, UNKNOWN_VARIANT',
+  )
+  @ApiProblemResponse(404, 'No such project or flag: PROJECT_NOT_FOUND, FLAG_NOT_FOUND')
+  @ApiProblemResponse(
+    409,
+    'The flag is archived, or a variant to remove is in use: FLAG_ARCHIVED, VARIANT_IN_USE',
+  )
+  async update(
+    @Param('key') key: string,
+    @Param('flag') flagKey: string,
+    @Body() body: UpdateFlagDto,
+  ): Promise<Flag> {
+    const project = await this.findProject(key);
+    const updated = keySchema.safeParse(flagKey).success
+      ? await this.flags.update(project.id, flagKey, body)
+      : undefined;
+    if (updated === undefined) {
+      throw new ProblemException(404, 'FLAG_NOT_FOUND');
+    }
+    return toFlag(updated);
   }
 
   // A key outside the key format cannot belong to a project, so it is not looked up.
