@@ -9,9 +9,10 @@ export {
 export { checkSchema, conditionSchema } from '#src/check.js';
 export { environmentConfigSchema, unsupportedFlagConfigSchema } from '#src/config.js';
 export { environmentStateSchema, flagConfigSchema, flagDefinitionSchema } from '#src/flag.js';
+export { BOOLEAN_FLAG_VARIANTS, createFlagSchema, flagSchema } from '#src/flag-resource.js';
 export { FORMAT_VERSION } from '#src/format-version.js';
 export { attributeNameSchema, keySchema } from '#src/keys.js';
-export { outcomeSchema } from '#src/outcome.js';
+export { outcomeRequestSchema, outcomeSchema } from '#src/outcome.js';
 export {
   createProjectSchema,
   environmentKeySchema,

@@ -14,10 +14,11 @@ afterAll(async () => {
 
 describe('the migrated schema', () => {
   // Errors from PostgreSQL are logged and mapped to API errors by constraint name.
-  it('names the constraints of projects, environments and API keys', async () => {
+  it('names the constraints of projects, environments, API keys and flags', async () => {
     const { rows } = await pool.query<{ name: string; type: string }>(
       `SELECT conname AS name, contype AS type FROM pg_constraint
-       WHERE conrelid IN ('projects'::regclass, 'environments'::regclass, 'api_keys'::regclass)
+       WHERE conrelid IN ('projects'::regclass, 'environments'::regclass, 'api_keys'::regclass,
+                         'flags'::regclass, 'flag_environments'::regclass)
          AND contype IN ('p', 'u', 'f', 'c')
        ORDER BY conname`,
     );
@@ -29,6 +30,14 @@ describe('the migrated schema', () => {
       { name: 'environments_pkey', type: 'p' },
       { name: 'environments_project_id_fkey', type: 'f' },
       { name: 'environments_project_id_key_unique', type: 'u' },
+      { name: 'flag_environments_environment_id_fkey', type: 'f' },
+      { name: 'flag_environments_flag_id_fkey', type: 'f' },
+      { name: 'flag_environments_pkey', type: 'p' },
+      { name: 'flags_pkey', type: 'p' },
+      { name: 'flags_project_id_fkey', type: 'f' },
+      { name: 'flags_project_id_key_unique', type: 'u' },
+      { name: 'flags_source_check', type: 'c' },
+      { name: 'flags_type_check', type: 'c' },
       { name: 'projects_key_unique', type: 'u' },
       { name: 'projects_pkey', type: 'p' },
     ]);

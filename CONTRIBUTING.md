@@ -136,6 +136,8 @@ Every resource under `/api/v1` follows these rules, so clients handle all of the
 
 - Paths are lowercase and matched case-sensitively: `/API/v1/projects` is not found.
 - A list answers an object, `{ "items": [...] }`, never a bare array, so pagination can be added without breaking clients.
+- A list that can grow without bound is paginated with a cursor: `limit` (50 by default, at most 200) and an opaque `cursor`; the response carries `nextCursor`, which is absent on the last page. An invalid cursor is `400 INVALID_CURSOR`.
+- Request body schemas are strict: an unknown field is a `400`, so a typo or a field the server does not support yet is never silently ignored. Response schemas and the SDK configuration drop unknown fields, so a client built against an older version keeps working when fields are added.
 - Field names are camelCase. Timestamps are ISO 8601 in UTC as `Date.toISOString()` writes them, for example `createdAt`.
 - A resource with a natural key, such as a project, is addressed by that key in paths, and its internal UUID is not exposed.
 - `201 Created` carries a `Location` header with the path of the new resource.
