@@ -17,7 +17,9 @@ export {
 export {
   BOOLEAN_FLAG_VARIANTS,
   createFlagSchema,
+  flagListSchema,
   flagSchema,
+  listFlagsQuerySchema,
   updateFlagSchema,
 } from '#src/flag-resource.js';
 export { FORMAT_VERSION } from '#src/format-version.js';

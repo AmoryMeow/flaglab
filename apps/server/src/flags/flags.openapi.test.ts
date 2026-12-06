@@ -87,4 +87,17 @@ describe('the flags API in the OpenAPI document', () => {
       description: expect.stringContaining('null clears'),
     });
   });
+
+  it('describes listing flags, with its query parameters, response and errors', () => {
+    const operation = doc.paths['/api/v1/projects/{key}/flags']?.get;
+    expect(
+      operation?.parameters?.map((parameter) => 'name' in parameter && parameter.name),
+    ).toEqual(expect.arrayContaining(['key', 'search', 'archived', 'source', 'limit', 'cursor']));
+    expect(operation?.responses['200']).toMatchObject({
+      content: { 'application/json': { schema: { $ref: '#/components/schemas/FlagList' } } },
+    });
+    for (const status of ['400', '404']) {
+      expect(operation?.responses[status]).toMatchObject(problem);
+    }
+  });
 });

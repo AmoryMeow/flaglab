@@ -9,6 +9,7 @@ import {
   type MockInstance,
   vi,
 } from 'vitest';
+import { encodeCursor } from '#src/flags/flag-list.js';
 import { type FlagWithStates, FlagsService } from '#src/flags/flags.service.js';
 import { type ProjectRow, ProjectsService } from '#src/projects/projects.service.js';
 import { captureLogs } from '#src/testing/capture-logs.js';
@@ -98,6 +99,7 @@ let service: {
   create: MockInstance<FlagsService['create']>;
   find: MockInstance<FlagsService['find']>;
   update: MockInstance<FlagsService['update']>;
+  list: MockInstance<FlagsService['list']>;
 };
 
 beforeEach(() => {
@@ -106,6 +108,7 @@ beforeEach(() => {
     create: vi.spyOn(flags, 'create').mockResolvedValue(FOUND),
     find: vi.spyOn(flags, 'find').mockResolvedValue(FOUND),
     update: vi.spyOn(flags, 'update').mockResolvedValue(FOUND),
+    list: vi.spyOn(flags, 'list').mockResolvedValue({ page: [FOUND], more: false }),
   };
 });
 
@@ -238,5 +241,72 @@ describe('the flags controller', () => {
       (await call('PATCH', '/nope/flags/new-checkout', { name: 'Renamed' })).body,
     ).toMatchObject({ status: 404, code: 'PROJECT_NOT_FOUND' });
     expect(service.update).not.toHaveBeenCalled();
+  });
+
+  it('lists the flags of the project with the parsed query and the key of the cursor', async () => {
+    const reply = await call(
+      'GET',
+      `/cartly/flags?search=check&archived=true&source=code&limit=2&cursor=${encodeCursor('beta')}`,
+    );
+    expect(service.list).toHaveBeenCalledWith(PROJECT.id, {
+      search: 'check',
+      archived: true,
+      source: 'code',
+      limit: 2,
+      after: 'beta',
+    });
+    expect(reply.status).toBe(200);
+    expect(reply.body).toEqual({
+      items: [
+        {
+          key: SHOWN.key,
+          name: SHOWN.name,
+          owner: SHOWN.owner,
+          type: SHOWN.type,
+          source: SHOWN.source,
+          archivedAt: SHOWN.archivedAt,
+          createdAt: SHOWN.createdAt,
+          environments: SHOWN.environments.map(({ key, enabled, killedAt }) => ({
+            key,
+            enabled,
+            killedAt,
+          })),
+        },
+      ],
+    });
+  });
+
+  it('lists from the first page with the defaults when the query is empty', async () => {
+    await call('GET', '/cartly/flags');
+    expect(service.list).toHaveBeenCalledWith(PROJECT.id, {
+      search: undefined,
+      archived: false,
+      source: undefined,
+      limit: 50,
+      after: undefined,
+    });
+  });
+
+  it('gives the key of the last flag as the next cursor when another page follows', async () => {
+    service.list.mockResolvedValue({ page: [FOUND], more: true });
+    const reply = await call('GET', '/cartly/flags?limit=1');
+    expect(reply.body).toMatchObject({ nextCursor: encodeCursor('new-checkout') });
+  });
+
+  it.each([
+    ['a cursor it did not issue', '?cursor=!!!', 'INVALID_CURSOR'],
+    ['an invalid limit', '?limit=0', 'VALIDATION_FAILED'],
+    ['an unknown parameter', '?page=2', 'VALIDATION_FAILED'],
+  ])('answers 400 for %s without listing', async (_label, search, code) => {
+    const reply = await call('GET', `/cartly/flags${search}`);
+    expect(reply.status).toBe(400);
+    expect(reply.body).toMatchObject({ code });
+    expect(service.list).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 PROJECT_NOT_FOUND when listing an unknown project', async () => {
+    const reply = await call('GET', '/nope/flags');
+    expect(reply.body).toMatchObject({ status: 404, code: 'PROJECT_NOT_FOUND' });
+    expect(service.list).not.toHaveBeenCalled();
   });
 });

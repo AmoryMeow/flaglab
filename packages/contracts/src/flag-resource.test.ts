@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   createFlagSchema,
+  flagListSchema,
   flagSchema,
+  listFlagsQuerySchema,
   outcomeRequestSchema,
   outcomeSchema,
   referencedVariants,
@@ -302,5 +304,64 @@ describe('the variants an outcome refers to', () => {
         ],
       }),
     ).toEqual(['true', 'false']);
+  });
+});
+
+describe('the list flags query', () => {
+  it('lists active flags of every source, 50 at a time, without a query', () => {
+    expect(listFlagsQuerySchema.parse({})).toEqual({ archived: false, limit: 50 });
+  });
+
+  it('reads the query string values', () => {
+    expect(
+      listFlagsQuerySchema.parse({
+        search: '  Checkout ',
+        archived: 'true',
+        source: 'code',
+        limit: '200',
+        cursor: 'bmV3LWNoZWNrb3V0',
+      }),
+    ).toEqual({
+      search: 'Checkout',
+      archived: true,
+      source: 'code',
+      limit: 200,
+      cursor: 'bmV3LWNoZWNrb3V0',
+    });
+  });
+
+  it('treats a blank search as no search', () => {
+    expect(listFlagsQuerySchema.parse({ search: '  ' })).toEqual({ archived: false, limit: 50 });
+  });
+
+  it.each([
+    ['an unknown parameter', { page: '2' }],
+    ['archived other than true or false', { archived: 'yes' }],
+    ['an unknown source', { source: 'import' }],
+    ['a limit of 0', { limit: '0' }],
+    ['a limit of 201', { limit: '201' }],
+    ['a fractional limit', { limit: '1.5' }],
+    ['a limit that is not a number', { limit: 'ten' }],
+    ['a search of 101 characters', { search: 'x'.repeat(101) }],
+  ])('rejects %s', (_label, query) => {
+    expect(listFlagsQuerySchema.safeParse(query).success).toBe(false);
+  });
+});
+
+describe('a flag list in a response', () => {
+  const item = {
+    key: 'new-checkout',
+    name: 'New checkout',
+    owner: null,
+    type: 'boolean',
+    source: 'admin',
+    archivedAt: null,
+    createdAt: '2026-12-06T10:00:00.000Z',
+    environments: [{ key: 'production', enabled: true, killedAt: null }],
+  };
+
+  it('accepts a page with or without nextCursor', () => {
+    expect(flagListSchema.safeParse({ items: [item] }).success).toBe(true);
+    expect(flagListSchema.safeParse({ items: [item], nextCursor: 'x' }).success).toBe(true);
   });
 });

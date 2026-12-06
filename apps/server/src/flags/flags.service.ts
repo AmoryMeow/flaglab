@@ -6,12 +6,13 @@ import {
   referencedVariants,
   type updateFlagSchema,
 } from '@flaglab/contracts';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, ilike, inArray, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { DATABASE, type Database } from '#src/db/database.module.js';
 import { isUniqueViolation } from '#src/db/errors.js';
 import { environments, flagEnvironments, flags, type Outcome } from '#src/db/schema/index.js';
 import { ProblemException } from '#src/errors/problem.js';
+import { containsPattern } from '#src/flags/flag-list.js';
 
 export type FlagRow = typeof flags.$inferSelect;
 export type CreateFlagInput = z.output<typeof createFlagSchema>;
@@ -26,6 +27,18 @@ export type FlagState = {
 };
 
 export type FlagWithStates = { flag: FlagRow; states: FlagState[] };
+
+/** A list query with its cursor already turned back into the key it stands for (`after`). */
+export type FlagListQuery = {
+  search: string | undefined;
+  archived: boolean;
+  source: string | undefined;
+  limit: number;
+  after: string | undefined;
+};
+
+/** One page of flags; `more` says whether another page follows. */
+export type FlagPage = { page: FlagWithStates[]; more: boolean };
 
 @Injectable()
 export class FlagsService {
@@ -159,6 +172,70 @@ export class FlagsService {
     }
 
     return this.find(projectId, key);
+  }
+
+  async list(projectId: string, query: FlagListQuery): Promise<FlagPage> {
+    const conditions: (SQL | undefined)[] = [
+      eq(flags.projectId, projectId),
+      query.archived ? isNotNull(flags.archivedAt) : isNull(flags.archivedAt),
+    ];
+
+    if (query.source !== undefined) {
+      conditions.push(eq(flags.source, query.source));
+    }
+    if (query.search !== undefined) {
+      const pattern = containsPattern(query.search);
+      conditions.push(or(ilike(flags.key, pattern), ilike(flags.name, pattern)));
+    }
+    if (query.after !== undefined) {
+      conditions.push(sql`${flags.key} COLLATE "C" > ${query.after}`);
+    }
+
+    const rows = await this.db
+      .select()
+      .from(flags)
+      .where(and(...conditions))
+      .orderBy(sql`${flags.key} COLLATE "C"`)
+      .limit(query.limit + 1);
+    const more = rows.length > query.limit;
+    const page = rows.slice(0, query.limit);
+
+    if (page.length === 0) {
+      return { page: [], more: false };
+    }
+
+    const states = await this.db
+      .select({
+        flagId: flagEnvironments.flagId,
+        environment: environments.key,
+        enabled: flagEnvironments.enabled,
+        killedAt: flagEnvironments.killedAt,
+        defaultOutcome: flagEnvironments.defaultOutcome,
+      })
+      .from(flagEnvironments)
+      .innerJoin(environments, eq(environments.id, flagEnvironments.environmentId))
+      .where(
+        inArray(
+          flagEnvironments.flagId,
+          page.map((flag) => flag.id),
+        ),
+      )
+      .orderBy(asc(environments.position));
+
+    return {
+      page: page.map((flag) => ({
+        flag,
+        states: states
+          .filter((state) => state.flagId === flag.id)
+          .map(({ environment, enabled, killedAt, defaultOutcome }) => ({
+            environment,
+            enabled,
+            killedAt,
+            defaultOutcome,
+          })),
+      })),
+      more,
+    };
   }
 
   async find(projectId: string, key: string): Promise<FlagWithStates | undefined> {

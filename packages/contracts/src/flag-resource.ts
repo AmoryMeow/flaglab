@@ -140,3 +140,48 @@ export const flagSchema = z
     ),
   })
   .meta({ id: 'Flag' });
+
+export const listFlagsQuerySchema = z.strictObject({
+  search: z
+    .string()
+    .trim()
+    .max(100)
+    .optional()
+    .transform((search) => (search === '' ? undefined : search))
+    .meta({ description: 'A part of the key or the name, in any case.' }),
+  archived: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((archived) => archived === 'true'),
+  source: z.exactOptional(z.enum(['code', 'admin'])),
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  cursor: z.exactOptional(
+    z.string().max(200).meta({ description: 'The nextCursor of the previous page.' }),
+  ),
+});
+
+export const flagListSchema = z
+  .object({
+    items: z.array(
+      z
+        .object({
+          key: z.string(),
+          name: z.string(),
+          owner: z.string().nullable(),
+          type: z.string().meta({ description: `boolean or string. ${OPEN_VALUE}` }),
+          source: z.string().meta({ description: `code or admin. ${OPEN_VALUE}` }),
+          archivedAt: z.iso.datetime().nullable(),
+          createdAt: z.iso.datetime(),
+          environments: z.array(
+            z.object({
+              key: z.string(),
+              enabled: z.boolean(),
+              killedAt: z.iso.datetime().nullable(),
+            }),
+          ),
+        })
+        .meta({ id: 'FlagListItem' }),
+    ),
+    nextCursor: z.exactOptional(z.string().meta({ description: 'Absent on the last page.' })),
+  })
+  .meta({ id: 'FlagList', description: 'Flags ordered by key.' });
