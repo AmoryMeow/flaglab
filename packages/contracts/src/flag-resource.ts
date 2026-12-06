@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { checkVariants, type ReportIssue } from '#src/flag.js';
+import { checkVariantList, checkVariants, type ReportIssue } from '#src/flag.js';
 import { keySchema } from '#src/keys.js';
 import { outcomeRequestSchema, outcomeSchema } from '#src/outcome.js';
 import { nameSchema } from '#src/project.js';
@@ -25,11 +25,18 @@ const descriptionSchema = z
 const MAX_STRING_VARIANTS = 20;
 const MAX_VARIANT_VALUE_LENGTH = 1024;
 
+const stringVariantsSchema = z
+  .array(z.strictObject({ key: keySchema, value: z.string().max(MAX_VARIANT_VALUE_LENGTH) }))
+  .min(2)
+  .max(MAX_STRING_VARIANTS);
+
+const ownerSchema = nameSchema.meta({ description: 'A free-form owner until teams exist.' });
+
 const commonCreateFields = {
   key: keySchema,
   name: nameSchema,
   description: z.exactOptional(descriptionSchema),
-  owner: z.exactOptional(nameSchema.meta({ description: 'A free-form owner until teams exist.' })),
+  owner: z.exactOptional(ownerSchema),
 };
 
 const createBooleanFlagSchema = z
@@ -51,10 +58,7 @@ const createStringFlagSchema = z
   .strictObject({
     ...commonCreateFields,
     type: z.literal('string'),
-    variants: z
-      .array(z.strictObject({ key: keySchema, value: z.string().max(MAX_VARIANT_VALUE_LENGTH) }))
-      .min(2)
-      .max(MAX_STRING_VARIANTS),
+    variants: stringVariantsSchema,
     offVariant: keySchema,
     defaultOutcome: outcomeRequestSchema,
   })
@@ -71,6 +75,31 @@ function reportTo(ctx: z.RefinementCtx): ReportIssue {
     ctx.addIssue({ code: 'custom', path, message });
   };
 }
+
+export const updateFlagSchema = z
+  .strictObject({
+    name: z.exactOptional(nameSchema),
+    description: z.exactOptional(descriptionSchema.nullable()),
+    owner: z.exactOptional(ownerSchema.nullable()),
+    variants: z.exactOptional(
+      stringVariantsSchema.meta({
+        description:
+          'The whole new list, for a string flag only. A variant that is the off variant or is used by an environment cannot be removed.',
+      }),
+    ),
+    offVariant: z.exactOptional(keySchema),
+  })
+  .refine((body) => Object.keys(body).length > 0, 'Nothing to change')
+  .superRefine((body, ctx) => {
+    if (body.variants !== undefined) {
+      checkVariantList(body.variants, reportTo(ctx));
+    }
+  })
+  .meta({
+    id: 'UpdateFlag',
+    description:
+      'Fields left out keep their value, and null clears the description or the owner. The key and the type cannot be changed.',
+  });
 
 export const createFlagSchema = z
   .discriminatedUnion('type', [createBooleanFlagSchema, createStringFlagSchema])
