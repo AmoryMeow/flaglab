@@ -1,0 +1,251 @@
+import { describe, expect, it } from 'vitest';
+import { createFlagSchema, flagSchema, outcomeRequestSchema, outcomeSchema } from '#src/index.js';
+
+const booleanFlag = { type: 'boolean', key: 'new-checkout', name: 'New checkout' };
+
+const stringFlag = {
+  type: 'string',
+  key: 'checkout-layout',
+  name: 'Checkout layout',
+  variants: [
+    { key: 'one-page', value: 'One page' },
+    { key: 'steps', value: 'Steps' },
+  ],
+  offVariant: 'one-page',
+  defaultOutcome: { kind: 'variant', variant: 'steps' },
+};
+
+const rollout = {
+  kind: 'rollout',
+  bucketingKey: 'userId',
+  splits: [
+    { variant: 'true', weight: 1000 },
+    { variant: 'false', weight: 9000 },
+  ],
+};
+
+describe('the create flag request', () => {
+  it('gives a boolean flag the off variant false and the default outcome true', () => {
+    expect(createFlagSchema.parse(booleanFlag)).toEqual({
+      ...booleanFlag,
+      offVariant: 'false',
+      defaultOutcome: { kind: 'variant', variant: 'true' },
+    });
+  });
+
+  it('takes the off variant and a rollout as the default outcome of a boolean flag', () => {
+    const body = { ...booleanFlag, offVariant: 'true', defaultOutcome: rollout };
+    expect(createFlagSchema.parse(body)).toEqual(body);
+  });
+
+  it('takes a string flag with its variants', () => {
+    expect(createFlagSchema.parse(stringFlag)).toEqual(stringFlag);
+  });
+
+  it('takes a dotted key', () => {
+    expect(
+      createFlagSchema.safeParse({ ...booleanFlag, key: 'checkout.split-payment' }).success,
+    ).toBe(true);
+  });
+
+  it('trims the description and keeps its line breaks', () => {
+    const body = { ...booleanFlag, description: '  First line\nSecond line\r\n\tIndented  ' };
+    expect(createFlagSchema.parse(body)).toMatchObject({
+      description: 'First line\nSecond line\r\n\tIndented',
+    });
+  });
+
+  it('takes a description of 1000 characters and an owner', () => {
+    const body = { ...booleanFlag, description: 'x'.repeat(1000), owner: 'Payments' };
+    expect(createFlagSchema.safeParse(body).success).toBe(true);
+  });
+
+  it('takes 20 variants and a value of 1024 characters', () => {
+    const variants = Array.from({ length: 20 }, (_, index) => ({
+      key: `v${String(index)}`,
+      value: index === 0 ? 'x'.repeat(1024) : `value ${String(index)}`,
+    }));
+    const body = {
+      ...stringFlag,
+      variants,
+      offVariant: 'v0',
+      defaultOutcome: { kind: 'variant', variant: 'v1' },
+    };
+    expect(createFlagSchema.safeParse(body).success).toBe(true);
+  });
+
+  it.each([
+    ['an unknown type', { ...booleanFlag, type: 'number' }],
+    ['a key outside the key format', { ...booleanFlag, key: 'New-Checkout' }],
+    ['a reserved key', { ...booleanFlag, key: 'constructor' }],
+    ['a blank name', { ...booleanFlag, name: '  ' }],
+    ['a blank description', { ...booleanFlag, description: '  ' }],
+    ['a description of 1001 characters', { ...booleanFlag, description: 'x'.repeat(1001) }],
+    ['a control character in the description', { ...booleanFlag, description: 'Ring\u0007' }],
+    ['a blank owner', { ...booleanFlag, owner: ' ' }],
+    ['an unknown field', { ...booleanFlag, enabled: true }],
+    ['a source', { ...booleanFlag, source: 'code' }],
+    ['a salt', { ...booleanFlag, salt: 'a1b2c3' }],
+    ['variants of a boolean flag', { ...booleanFlag, variants: stringFlag.variants }],
+    ['an off variant that a boolean flag lacks', { ...booleanFlag, offVariant: 'off' }],
+    [
+      'a default outcome with a variant that a boolean flag lacks',
+      { ...booleanFlag, defaultOutcome: { kind: 'variant', variant: 'on' } },
+    ],
+    [
+      'a rollout with a variant that a boolean flag lacks',
+      {
+        ...booleanFlag,
+        defaultOutcome: { ...rollout, splits: [{ variant: 'on', weight: 10000 }] },
+      },
+    ],
+    [
+      'a rollout whose weights do not sum to 10000',
+      {
+        ...booleanFlag,
+        defaultOutcome: { ...rollout, splits: [{ variant: 'true', weight: 5000 }] },
+      },
+    ],
+    [
+      'a rollout salt, reserved for experiments',
+      { ...booleanFlag, defaultOutcome: { ...rollout, salt: 'x' } },
+    ],
+    [
+      'an unknown field in the default outcome',
+      { ...booleanFlag, defaultOutcome: { kind: 'variant', variant: 'true', weight: 1 } },
+    ],
+    [
+      'an unknown field in a split',
+      {
+        ...booleanFlag,
+        defaultOutcome: {
+          ...rollout,
+          splits: [{ variant: 'true', weight: 10000, label: 'all' }],
+        },
+      },
+    ],
+    ['a string flag without a default outcome', { ...stringFlag, defaultOutcome: undefined }],
+    ['a string flag without an off variant', { ...stringFlag, offVariant: undefined }],
+    ['a string flag with one variant', { ...stringFlag, variants: [stringFlag.variants[0]] }],
+    [
+      'a string flag with 21 variants',
+      {
+        ...stringFlag,
+        variants: Array.from({ length: 21 }, (_, index) => ({
+          key: `v${String(index)}`,
+          value: String(index),
+        })),
+      },
+    ],
+    [
+      'a variant value of 1025 characters',
+      {
+        ...stringFlag,
+        variants: [stringFlag.variants[0], { key: 'steps', value: 'x'.repeat(1025) }],
+      },
+    ],
+    [
+      'a variant key used twice',
+      { ...stringFlag, variants: [stringFlag.variants[0], { key: 'one-page', value: 'Steps' }] },
+    ],
+    [
+      'a variant value used twice',
+      { ...stringFlag, variants: [stringFlag.variants[0], { key: 'steps', value: 'One page' }] },
+    ],
+    [
+      'a boolean variant value',
+      { ...stringFlag, variants: [stringFlag.variants[0], { key: 'steps', value: true }] },
+    ],
+    ['an undeclared off variant', { ...stringFlag, offVariant: 'tabs' }],
+    [
+      'a default outcome with an undeclared variant',
+      { ...stringFlag, defaultOutcome: { kind: 'variant', variant: 'tabs' } },
+    ],
+    [
+      'an unknown field in a variant',
+      {
+        ...stringFlag,
+        variants: [stringFlag.variants[0], { key: 'steps', value: 'Steps', label: 'S' }],
+      },
+    ],
+  ])('rejects %s', (_label, body) => {
+    expect(createFlagSchema.safeParse(body).success).toBe(false);
+  });
+
+  it('points at the field that refers to an undeclared variant', () => {
+    const result = createFlagSchema.safeParse({
+      ...stringFlag,
+      offVariant: 'tabs',
+      defaultOutcome: { kind: 'variant', variant: 'grid' },
+    });
+    expect(result.error?.issues.map((issue) => issue.path)).toEqual([
+      ['offVariant'],
+      ['defaultOutcome'],
+    ]);
+  });
+});
+
+describe('a flag in a response', () => {
+  const flag = {
+    key: 'new-checkout',
+    name: 'New checkout',
+    description: null,
+    owner: null,
+    type: 'boolean',
+    source: 'admin',
+    variants: [
+      { key: 'true', value: true },
+      { key: 'false', value: false },
+    ],
+    offVariant: 'false',
+    archivedAt: null,
+    createdAt: '2026-12-06T10:00:00.000Z',
+    environments: [
+      {
+        key: 'production',
+        enabled: false,
+        killedAt: null,
+        defaultOutcome: { kind: 'variant', variant: 'true' },
+      },
+    ],
+  };
+
+  it('takes a type, a source and a variant value it does not know', () => {
+    const later = {
+      ...flag,
+      type: 'json',
+      source: 'import',
+      variants: [{ key: 'a', value: { layout: 'grid' } }],
+    };
+    expect(flagSchema.safeParse(later).success).toBe(true);
+  });
+
+  it.each(['description', 'owner', 'archivedAt'] as const)(
+    'requires %s, which is null rather than missing when not set',
+    (field) => {
+      const { [field]: _, ...without } = flag;
+      expect(flagSchema.safeParse(without).success).toBe(false);
+    },
+  );
+});
+
+describe('an outcome in a request', () => {
+  // The two schemas are written side by side, so a request must never store an outcome that the
+  // configuration format rejects.
+  it.each([
+    ['a fixed variant', { kind: 'variant', variant: 'steps' }],
+    ['a rollout', rollout],
+    [
+      'a rollout with a weight of 0',
+      {
+        ...rollout,
+        splits: [
+          { variant: 'true', weight: 10000 },
+          { variant: 'false', weight: 0 },
+        ],
+      },
+    ],
+  ])('is a valid outcome of the configuration format: %s', (_label, outcome) => {
+    expect(outcomeSchema.parse(outcomeRequestSchema.parse(outcome))).toEqual(outcome);
+  });
+});

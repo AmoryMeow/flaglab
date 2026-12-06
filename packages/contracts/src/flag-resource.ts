@@ -1,0 +1,113 @@
+import { z } from 'zod';
+import { checkVariants, type ReportIssue } from '#src/flag.js';
+import { keySchema } from '#src/keys.js';
+import { outcomeRequestSchema, outcomeSchema } from '#src/outcome.js';
+import { nameSchema } from '#src/project.js';
+
+// The server gives every boolean flag these variants. Their keys are `true` and `false`, not `on`
+// and `off`, so that an off variant never reads as "off variant: on".
+export const BOOLEAN_FLAG_VARIANTS = [
+  { key: 'true', value: true },
+  { key: 'false', value: false },
+] as const;
+
+const descriptionSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(1000)
+  .regex(
+    /^[\t\n\r\P{Cc}]*$/u,
+    'Control characters other than tabs and line breaks are not allowed',
+  );
+
+// Variant values are part of the public client configuration and of every SDK payload.
+const MAX_STRING_VARIANTS = 20;
+const MAX_VARIANT_VALUE_LENGTH = 1024;
+
+const commonCreateFields = {
+  key: keySchema,
+  name: nameSchema,
+  description: z.exactOptional(descriptionSchema),
+  owner: z.exactOptional(nameSchema.meta({ description: 'A free-form owner until teams exist.' })),
+};
+
+const createBooleanFlagSchema = z
+  .strictObject({
+    ...commonCreateFields,
+    type: z.literal('boolean'),
+    offVariant: z.enum(['true', 'false']).default('false'),
+    defaultOutcome: outcomeRequestSchema.default({ kind: 'variant', variant: 'true' }),
+  })
+  .superRefine((flag, ctx) => {
+    checkVariants(
+      { ...flag, variants: BOOLEAN_FLAG_VARIANTS },
+      [{ outcome: flag.defaultOutcome, path: ['defaultOutcome'] }],
+      reportTo(ctx),
+    );
+  });
+
+const createStringFlagSchema = z
+  .strictObject({
+    ...commonCreateFields,
+    type: z.literal('string'),
+    variants: z
+      .array(z.strictObject({ key: keySchema, value: z.string().max(MAX_VARIANT_VALUE_LENGTH) }))
+      .min(2)
+      .max(MAX_STRING_VARIANTS),
+    offVariant: keySchema,
+    defaultOutcome: outcomeRequestSchema,
+  })
+  .superRefine((flag, ctx) => {
+    checkVariants(
+      flag,
+      [{ outcome: flag.defaultOutcome, path: ['defaultOutcome'] }],
+      reportTo(ctx),
+    );
+  });
+
+function reportTo(ctx: z.RefinementCtx): ReportIssue {
+  return (path, message) => {
+    ctx.addIssue({ code: 'custom', path, message });
+  };
+}
+
+export const createFlagSchema = z
+  .discriminatedUnion('type', [createBooleanFlagSchema, createStringFlagSchema])
+  .meta({
+    id: 'CreateFlag',
+    description:
+      'Every environment starts disabled with the default outcome. A boolean flag gets the variants `true` and `false`.',
+  });
+
+const OPEN_VALUE = 'New values may be added; clients handle a value they do not know.';
+
+export const flagSchema = z
+  .object({
+    key: z.string(),
+    name: z.string(),
+    description: z.string().nullable(),
+    owner: z.string().nullable(),
+    type: z.string().meta({ description: `boolean or string. ${OPEN_VALUE}` }),
+    source: z.string().meta({ description: `code or admin. ${OPEN_VALUE}` }),
+    variants: z.array(
+      z.object({
+        key: z.string(),
+        value: z.unknown().meta({
+          description: `A value of the flag type. New flag types may bring new kinds of values.`,
+        }),
+      }),
+    ),
+    offVariant: z.string(),
+    archivedAt: z.iso.datetime().nullable(),
+    createdAt: z.iso.datetime(),
+    environments: z.array(
+      z.object({
+        key: z.string(),
+        enabled: z.boolean(),
+        killedAt: z.iso.datetime().nullable(),
+        defaultOutcome: outcomeSchema,
+      }),
+    ),
+  })
+  .meta({ id: 'Flag' });

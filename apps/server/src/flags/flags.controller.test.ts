@@ -1,0 +1,196 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  type MockInstance,
+  vi,
+} from 'vitest';
+import { type FlagWithStates, FlagsService } from '#src/flags/flags.service.js';
+import { type ProjectRow, ProjectsService } from '#src/projects/projects.service.js';
+import { captureLogs } from '#src/testing/capture-logs.js';
+import { createTestApp } from '#src/testing/create-test-app.js';
+import { stubTestEnv } from '#src/testing/test-env.js';
+
+const PROJECT: ProjectRow = {
+  id: '00000000-0000-4000-8000-000000000001',
+  key: 'cartly',
+  name: 'Cartly',
+  createdAt: new Date('2026-12-05T10:00:00Z'),
+};
+
+const OUTCOME = { kind: 'variant', variant: 'true' } as const;
+
+const FOUND: FlagWithStates = {
+  flag: {
+    id: '00000000-0000-4000-8000-000000000005',
+    projectId: PROJECT.id,
+    key: 'new-checkout',
+    name: 'New checkout',
+    description: null,
+    owner: 'Payments',
+    type: 'boolean',
+    source: 'admin',
+    variants: [
+      { key: 'true', value: true },
+      { key: 'false', value: false },
+    ],
+    offVariant: 'false',
+    salt: 'Jm3x0pQe5kq9VZb1n2sT4w',
+    archivedAt: new Date('2026-12-06T12:00:00Z'),
+    createdAt: new Date('2026-12-06T10:00:00Z'),
+  },
+  states: [
+    { environment: 'dev', enabled: true, killedAt: null, defaultOutcome: OUTCOME },
+    {
+      environment: 'production',
+      enabled: false,
+      killedAt: new Date('2026-12-06T11:00:00Z'),
+      defaultOutcome: OUTCOME,
+    },
+  ],
+};
+
+// What every response shows of FOUND: no internal IDs and no salt, dates as ISO strings.
+const SHOWN = {
+  key: 'new-checkout',
+  name: 'New checkout',
+  description: null,
+  owner: 'Payments',
+  type: 'boolean',
+  source: 'admin',
+  variants: FOUND.flag.variants,
+  offVariant: 'false',
+  archivedAt: '2026-12-06T12:00:00.000Z',
+  createdAt: '2026-12-06T10:00:00.000Z',
+  environments: [
+    { key: 'dev', enabled: true, killedAt: null, defaultOutcome: OUTCOME },
+    {
+      key: 'production',
+      enabled: false,
+      killedAt: '2026-12-06T11:00:00.000Z',
+      defaultOutcome: OUTCOME,
+    },
+  ],
+};
+
+let app: NestExpressApplication | undefined;
+let base: string;
+let flags: FlagsService;
+let logs: ReturnType<typeof captureLogs>;
+
+beforeAll(async () => {
+  stubTestEnv();
+  logs = captureLogs();
+  app = await createTestApp();
+  await app.listen(0, '127.0.0.1');
+  base = `${await app.getUrl()}/api/v1/projects`;
+  flags = app.get(FlagsService);
+  vi.spyOn(app.get(ProjectsService), 'find').mockImplementation((key) =>
+    Promise.resolve(key === PROJECT.key ? PROJECT : undefined),
+  );
+});
+
+let service: {
+  create: MockInstance<FlagsService['create']>;
+  find: MockInstance<FlagsService['find']>;
+};
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  service = {
+    create: vi.spyOn(flags, 'create').mockResolvedValue(FOUND),
+    find: vi.spyOn(flags, 'find').mockResolvedValue(FOUND),
+  };
+});
+
+afterAll(async () => {
+  await app?.close();
+  logs.restore();
+  vi.unstubAllEnvs();
+});
+
+async function call(
+  method: 'GET' | 'POST',
+  path: string,
+  body?: unknown,
+): Promise<{ status: number; headers: Headers; body: unknown }> {
+  const response = await fetch(`${base}${path}`, {
+    method,
+    ...(body === undefined
+      ? {}
+      : { headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+  });
+  return { status: response.status, headers: response.headers, body: await response.json() };
+}
+
+describe('the flags controller', () => {
+  it('creates a flag in the project of the path from the validated body', async () => {
+    const reply = await call('POST', '/cartly/flags', {
+      type: 'boolean',
+      key: 'new-checkout',
+      name: ' New checkout ',
+    });
+    expect(service.create).toHaveBeenCalledWith(PROJECT.id, {
+      type: 'boolean',
+      key: 'new-checkout',
+      name: 'New checkout',
+      offVariant: 'false',
+      defaultOutcome: OUTCOME,
+    });
+    expect(reply.status).toBe(201);
+    expect(reply.headers.get('location')).toBe('/api/v1/projects/cartly/flags/new-checkout');
+    expect(reply.body).toEqual(SHOWN);
+  });
+
+  // The body is a union, which has no DTO class, so this checks the pipe on @Body.
+  it.each([
+    ['an unknown field', { type: 'boolean', key: 'x', name: 'X', enabled: true }],
+    ['an unknown type', { type: 'number', key: 'x', name: 'X' }],
+    ['a string flag without variants', { type: 'string', key: 'x', name: 'X' }],
+    ['no body', undefined],
+  ])('answers 400 VALIDATION_FAILED for %s without creating anything', async (_label, body) => {
+    const reply = await call('POST', '/cartly/flags', body);
+    expect(reply.status).toBe(400);
+    expect(reply.body).toMatchObject({ code: 'VALIDATION_FAILED' });
+    expect(service.create).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 PROJECT_NOT_FOUND when creating in an unknown project', async () => {
+    const reply = await call('POST', '/nope/flags', { type: 'boolean', key: 'x', name: 'X' });
+    expect(reply.status).toBe(404);
+    expect(reply.body).toMatchObject({ code: 'PROJECT_NOT_FOUND' });
+    expect(service.create).not.toHaveBeenCalled();
+  });
+
+  it('reads a flag of the project of the path', async () => {
+    const reply = await call('GET', '/cartly/flags/new-checkout');
+    expect(service.find).toHaveBeenCalledWith(PROJECT.id, 'new-checkout');
+    expect(reply.status).toBe(200);
+    expect(reply.body).toEqual(SHOWN);
+  });
+
+  it('answers 404 FLAG_NOT_FOUND for a flag the project does not have', async () => {
+    service.find.mockResolvedValue(undefined);
+    const reply = await call('GET', '/cartly/flags/nope');
+    expect(reply.status).toBe(404);
+    expect(reply.body).toMatchObject({ code: 'FLAG_NOT_FOUND' });
+  });
+
+  it('answers 404 FLAG_NOT_FOUND for a key outside the key format without a lookup', async () => {
+    const reply = await call('GET', '/cartly/flags/New-Checkout');
+    expect(reply.status).toBe(404);
+    expect(reply.body).toMatchObject({ code: 'FLAG_NOT_FOUND' });
+    expect(service.find).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 PROJECT_NOT_FOUND when reading from an unknown project', async () => {
+    const reply = await call('GET', '/nope/flags/new-checkout');
+    expect(reply.status).toBe(404);
+    expect(reply.body).toMatchObject({ code: 'PROJECT_NOT_FOUND' });
+    expect(service.find).not.toHaveBeenCalled();
+  });
+});

@@ -73,11 +73,19 @@ function referencedVariants(outcome: Outcome): string[] {
     : outcome.splits.map((split) => split.variant);
 }
 
-// The schema checks each field; these checks need the whole flag.
-function checkReferences(flag: FlagConfig, ctx: z.RefinementCtx<FlagConfig>): void {
-  const issue = (path: (string | number)[], message: string): void => {
-    ctx.addIssue({ code: 'custom', path, message });
-  };
+export type IssuePath = (string | number)[];
+export type ReportIssue = (path: IssuePath, message: string) => void;
+
+// Shared by the configuration and the requests that create or change a flag.
+export function checkVariants(
+  flag: {
+    readonly type: string;
+    readonly variants: readonly { readonly key: string; readonly value: string | boolean }[];
+    readonly offVariant: string;
+  },
+  outcomes: readonly { readonly outcome: Outcome; readonly path: IssuePath }[],
+  issue: ReportIssue,
+): void {
   const declared = new Set(flag.variants.map((variant) => variant.key));
 
   const keys = new Set<string>();
@@ -101,13 +109,6 @@ function checkReferences(flag: FlagConfig, ctx: z.RefinementCtx<FlagConfig>): vo
     issue(['offVariant'], `Off variant ${flag.offVariant} is not declared`);
   }
 
-  const outcomes: { outcome: Outcome; path: (string | number)[] }[] = [
-    { outcome: flag.defaultOutcome, path: ['defaultOutcome'] },
-    ...flag.rules.map((rule, index) => ({
-      outcome: rule.outcome,
-      path: ['rules', index, 'outcome'],
-    })),
-  ];
   for (const { outcome, path } of outcomes) {
     for (const variant of referencedVariants(outcome)) {
       if (!declared.has(variant)) {
@@ -115,6 +116,25 @@ function checkReferences(flag: FlagConfig, ctx: z.RefinementCtx<FlagConfig>): vo
       }
     }
   }
+}
+
+// The schema checks each field; these checks need the whole flag.
+function checkReferences(flag: FlagConfig, ctx: z.RefinementCtx<FlagConfig>): void {
+  const issue: ReportIssue = (path, message) => {
+    ctx.addIssue({ code: 'custom', path, message });
+  };
+
+  checkVariants(
+    flag,
+    [
+      { outcome: flag.defaultOutcome, path: ['defaultOutcome'] },
+      ...flag.rules.map((rule, index) => ({
+        outcome: rule.outcome,
+        path: ['rules', index, 'outcome'],
+      })),
+    ],
+    issue,
+  );
 
   const ids = new Set<string>();
   for (const [index, rule] of flag.rules.entries()) {

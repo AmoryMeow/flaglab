@@ -1,0 +1,101 @@
+import { randomBytes } from 'node:crypto';
+import { Inject, Injectable } from '@nestjs/common';
+import { BOOLEAN_FLAG_VARIANTS, type createFlagSchema } from '@flaglab/contracts';
+import { and, asc, eq } from 'drizzle-orm';
+import type { z } from 'zod';
+import { DATABASE, type Database } from '#src/db/database.module.js';
+import { isUniqueViolation } from '#src/db/errors.js';
+import { environments, flagEnvironments, flags, type Outcome } from '#src/db/schema/index.js';
+import { ProblemException } from '#src/errors/problem.js';
+
+export type FlagRow = typeof flags.$inferSelect;
+export type CreateFlagInput = z.output<typeof createFlagSchema>;
+
+/** The state of a flag in one environment, with the environment's key. */
+export type FlagState = {
+  environment: string;
+  enabled: boolean;
+  killedAt: Date | null;
+  defaultOutcome: Outcome;
+};
+
+export type FlagWithStates = { flag: FlagRow; states: FlagState[] };
+
+@Injectable()
+export class FlagsService {
+  constructor(@Inject(DATABASE) private readonly db: Database) {}
+
+  async create(projectId: string, input: CreateFlagInput): Promise<FlagWithStates> {
+    try {
+      await this.db.transaction(async (tx) => {
+        const [row] = await tx
+          .insert(flags)
+          .values({
+            projectId,
+            key: input.key,
+            name: input.name,
+            description: input.description,
+            owner: input.owner,
+            type: input.type,
+            source: 'admin',
+            variants: input.type === 'boolean' ? [...BOOLEAN_FLAG_VARIANTS] : input.variants,
+            offVariant: input.offVariant,
+            salt: randomBytes(16).toString('base64url'),
+          })
+          .returning();
+
+        if (row === undefined) {
+          throw new Error('INSERT ... RETURNING returned no row');
+        }
+
+        const projectEnvironments = await tx
+          .select({ id: environments.id })
+          .from(environments)
+          .where(eq(environments.projectId, projectId));
+
+        await tx.insert(flagEnvironments).values(
+          projectEnvironments.map((environment) => ({
+            flagId: row.id,
+            environmentId: environment.id,
+            defaultOutcome: input.defaultOutcome,
+          })),
+        );
+      });
+    } catch (error) {
+      if (isUniqueViolation(error, 'flags_project_id_key_unique')) {
+        throw new ProblemException(409, 'FLAG_KEY_TAKEN');
+      }
+      throw error;
+    }
+
+    const created = await this.find(projectId, input.key);
+    if (created === undefined) {
+      throw new Error('The flag just created was not found');
+    }
+    return created;
+  }
+
+  async find(projectId: string, key: string): Promise<FlagWithStates | undefined> {
+    const [flag] = await this.db
+      .select()
+      .from(flags)
+      .where(and(eq(flags.projectId, projectId), eq(flags.key, key)));
+
+    if (flag === undefined) {
+      return undefined;
+    }
+
+    const states = await this.db
+      .select({
+        environment: environments.key,
+        enabled: flagEnvironments.enabled,
+        killedAt: flagEnvironments.killedAt,
+        defaultOutcome: flagEnvironments.defaultOutcome,
+      })
+      .from(flagEnvironments)
+      .innerJoin(environments, eq(environments.id, flagEnvironments.environmentId))
+      .where(eq(flagEnvironments.flagId, flag.id))
+      .orderBy(asc(environments.position));
+    return { flag, states };
+  }
+}
