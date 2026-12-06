@@ -25,18 +25,18 @@ export const projectKeySchema = keyFormat
   });
 
 // The reserved names exist for the admin's project routes, so they do not apply to environments.
-const environmentKeySchema = keyFormat.meta({ id: 'EnvironmentKey' });
+export const environmentKeySchema = keyFormat.meta({ id: 'EnvironmentKey' });
+
+// A name people give to a project or an API key.
+export const nameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(100)
+  .regex(/^\P{Cc}*$/u, 'Control characters are not allowed');
 
 export const createProjectSchema = z
-  .strictObject({
-    key: projectKeySchema,
-    name: z
-      .string()
-      .trim()
-      .min(1)
-      .max(100)
-      .regex(/^\P{Cc}*$/u, 'Control characters are not allowed'),
-  })
+  .strictObject({ key: projectKeySchema, name: nameSchema })
   .meta({ id: 'CreateProject' });
 
 export const projectSchema = z
