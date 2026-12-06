@@ -4,7 +4,7 @@ import { createZodDto } from 'nestjs-zod';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { createApp } from '#src/app.js';
-import { buildOpenApiDocument } from '#src/openapi/openapi.js';
+import { buildOpenApiDocument, OPERATION_METHODS } from '#src/openapi/openapi.js';
 import { OpenApiDocument } from '#src/openapi/openapi-document.js';
 import { captureLogs } from '#src/testing/capture-logs.js';
 import { createTestApp } from '#src/testing/create-test-app.js';
@@ -41,6 +41,13 @@ afterAll(async () => {
   vi.unstubAllEnvs();
 });
 
+function running(): NestExpressApplication {
+  if (app === undefined) {
+    throw new Error('The app did not start');
+  }
+  return app;
+}
+
 const served = async (): Promise<unknown> => {
   const response = await fetch(`${base}/api/v1/openapi.json`);
   expect(response.status).toBe(200);
@@ -48,6 +55,29 @@ const served = async (): Promise<unknown> => {
 };
 
 describe('the OpenAPI document', () => {
+  it('gives every operation a default Problem Details response', () => {
+    const doc = buildOpenApiDocument(running());
+    const operations = Object.entries(doc.paths).flatMap(([path, item]) =>
+      OPERATION_METHODS.flatMap((method) => {
+        const operation = item[method];
+        return operation === undefined ? [] : [{ path, method, operation }];
+      }),
+    );
+    expect(operations.length).toBeGreaterThan(10);
+    for (const { path, method, operation } of operations) {
+      expect({ path, method, default: operation.responses['default'] }).toEqual({
+        path,
+        method,
+        default: {
+          description: expect.any(String),
+          content: {
+            'application/problem+json': { schema: { $ref: '#/components/schemas/Problem' } },
+          },
+        },
+      });
+    }
+  });
+
   it('is built without a listening server', async () => {
     const idle = await createApp();
     try {
