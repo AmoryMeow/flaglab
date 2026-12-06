@@ -1,4 +1,4 @@
-import { flagSchema } from '@flaglab/contracts';
+import { flagListSchema, flagSchema } from '@flaglab/contracts';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -383,5 +383,144 @@ describe('updating a flag', () => {
       const flag = flagSchema.parse((await call('GET', `${flagsPath()}/${key}`)).body);
       expect(keysOf(flag)).toContain(flag.offVariant);
     }
+  });
+});
+
+const list = async (search = ''): Promise<Reply> => call('GET', `/projects/listing/flags${search}`);
+
+async function keys(search = ''): Promise<string[]> {
+  const reply = await list(search);
+  expect(reply.status).toBe(200);
+  return flagListSchema.parse(reply.body).items.map(({ key }) => key);
+}
+
+describe('listing flags', () => {
+  beforeAll(async () => {
+    const { status } = await call('POST', '/projects', { key: 'listing', name: 'Listing' });
+    if (status !== 201) {
+      throw new Error(`Creating the project listing answered ${String(status)}`);
+    }
+    const flagsToCreate = [
+      ['alpha', 'Alpha'],
+      ['beta', 'Beta'],
+      ['checkout', 'Checkout'],
+      ['new-checkout', 'New CHECKOUT'],
+      ['new.checkout', 'Dotted'],
+      ['new_checkout', 'Underscore'],
+      ['sale', '50% off'],
+      ['sale-2', '50 percent off'],
+      ['old', 'Old'],
+      ['synced', 'Synced'],
+    ];
+    for (const [key, name] of flagsToCreate) {
+      await create({ type: 'boolean', key, name }, 'listing');
+    }
+    await query(`UPDATE flags SET archived_at = now() WHERE key = 'old'`);
+    await query(`UPDATE flags SET source = 'code' WHERE key = 'synced'`);
+    await query(
+      `UPDATE flag_environments SET enabled = true, killed_at = now()
+       WHERE flag_id = (SELECT f.id FROM flags f JOIN projects p ON p.id = f.project_id
+                        WHERE p.key = 'listing' AND f.key = 'alpha')`,
+    );
+  });
+
+  it('lists the active flags of the project in byte order of their keys', async () => {
+    expect(await keys()).toEqual([
+      'alpha',
+      'beta',
+      'checkout',
+      'new-checkout',
+      'new.checkout',
+      'new_checkout',
+      'sale',
+      'sale-2',
+      'synced',
+    ]);
+  });
+
+  it('shows each flag in short form, with its state in every environment', async () => {
+    const reply = await list('?limit=1');
+    expect(reply.body).toEqual({
+      items: [
+        {
+          key: 'alpha',
+          name: 'Alpha',
+          owner: null,
+          type: 'boolean',
+          source: 'admin',
+          archivedAt: null,
+          createdAt: timestamp,
+          environments: ['dev', 'staging', 'production'].map((key) => ({
+            key,
+            enabled: true,
+            killedAt: timestamp,
+          })),
+        },
+      ],
+      nextCursor: expect.any(String),
+    });
+  });
+
+  it('pages through every flag once, with no nextCursor on the last page', async () => {
+    const seen: string[] = [];
+    let cursor: string | undefined;
+    let last: Reply;
+    do {
+      last = await list(`?limit=3${cursor === undefined ? '' : `&cursor=${cursor}`}`);
+      const page = flagListSchema.parse(last.body);
+      seen.push(...page.items.map(({ key }) => key));
+      cursor = page.nextCursor;
+    } while (cursor !== undefined);
+    expect(last.body).not.toHaveProperty('nextCursor');
+    expect(seen).toEqual(await keys());
+  });
+
+  it('keeps the next page in place when a flag is added before the cursor', async () => {
+    const first = flagListSchema.parse((await list('?limit=2')).body);
+    await create({ type: 'boolean', key: 'aaa', name: 'Added' }, 'listing');
+    try {
+      const second = flagListSchema.parse(
+        (await list(`?limit=2&cursor=${first.nextCursor ?? ''}`)).body,
+      );
+      expect(second.items.map(({ key }) => key)).toEqual(['checkout', 'new-checkout']);
+    } finally {
+      await query(
+        `DELETE FROM flag_environments WHERE flag_id IN (SELECT id FROM flags WHERE key = 'aaa')`,
+      );
+      await query(`DELETE FROM flags WHERE key = 'aaa'`);
+    }
+  });
+
+  it.each([
+    ['the key', '?search=checkout', ['checkout', 'new-checkout', 'new.checkout', 'new_checkout']],
+    ['the name, in any case', '?search=dOTTED', ['new.checkout']],
+    ['a % in the text as itself', '?search=50%25', ['sale']],
+    ['a _ in the text as itself', '?search=w_c', ['new_checkout']],
+  ])('searches %s', async (_label, search, expected) => {
+    expect(await keys(search)).toEqual(expected);
+  });
+
+  it('lists only archived flags when asked', async () => {
+    expect(await keys('?archived=true')).toEqual(['old']);
+  });
+
+  it('filters by source', async () => {
+    expect(await keys('?source=code')).toEqual(['synced']);
+  });
+
+  it.each([
+    ['a cursor it did not issue', '?cursor=bm90IGEga2V5', 'INVALID_CURSOR'],
+    ['a limit above 200', '?limit=201', 'VALIDATION_FAILED'],
+    ['an unknown parameter', '?page=2', 'VALIDATION_FAILED'],
+  ])('answers 400 for %s', async (_label, search, code) => {
+    const reply = await list(search);
+    expect(reply.status).toBe(400);
+    expect(reply.body).toMatchObject({ code });
+  });
+
+  it('answers 404 PROJECT_NOT_FOUND for an unknown project', async () => {
+    const reply = await call('GET', '/projects/nope/flags');
+    expect(reply.status).toBe(404);
+    expect(reply.body).toMatchObject({ code: 'PROJECT_NOT_FOUND' });
   });
 });

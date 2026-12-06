@@ -1,9 +1,11 @@
-import { Body, Controller, Get, Param, Patch, Post, Res } from '@nestjs/common';
+import { Body, Controller, Get, Param, Patch, Post, Query, Res } from '@nestjs/common';
 import { ApiBody, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import {
   createFlagSchema,
+  flagListSchema,
   flagSchema,
   keySchema,
+  listFlagsQuerySchema,
   projectKeySchema,
   updateFlagSchema,
 } from '@flaglab/contracts';
@@ -12,6 +14,7 @@ import { createZodDto } from 'nestjs-zod';
 import type { z } from 'zod';
 import { ProblemException } from '#src/errors/problem.js';
 import { RequestValidationPipe } from '#src/errors/validation.js';
+import { decodeCursor, encodeCursor } from '#src/flags/flag-list.js';
 import {
   type CreateFlagInput,
   type FlagWithStates,
@@ -25,8 +28,26 @@ import { type ProjectRow, ProjectsService } from '#src/projects/projects.service
 const CreateFlagDto = createZodDto(createFlagSchema);
 class UpdateFlagDto extends createZodDto(updateFlagSchema) {}
 class FlagDto extends createZodDto(flagSchema) {}
+class ListFlagsQueryDto extends createZodDto(listFlagsQuerySchema) {}
+class FlagListDto extends createZodDto(flagListSchema) {}
 
 type Flag = z.output<typeof flagSchema>;
+type FlagList = z.output<typeof flagListSchema>;
+
+const toListItem = ({ flag, states }: FlagWithStates): FlagList['items'][number] => ({
+  key: flag.key,
+  name: flag.name,
+  owner: flag.owner,
+  type: flag.type,
+  source: flag.source,
+  archivedAt: flag.archivedAt?.toISOString() ?? null,
+  createdAt: flag.createdAt.toISOString(),
+  environments: states.map((state) => ({
+    key: state.environment,
+    enabled: state.enabled,
+    killedAt: state.killedAt?.toISOString() ?? null,
+  })),
+});
 
 const toFlag = ({ flag, states }: FlagWithStates): Flag => ({
   key: flag.key,
@@ -72,6 +93,33 @@ export class FlagsController {
     response.location(`/api/v1/projects/${key}/flags/${created.flag.key}`);
 
     return toFlag(created);
+  }
+
+  @Get()
+  @ApiOkResponse({ type: FlagListDto })
+  @ApiProblemResponse(400, 'The query is invalid: VALIDATION_FAILED, INVALID_CURSOR')
+  @ApiProblemResponse(404, 'No project has this key: PROJECT_NOT_FOUND')
+  async list(@Param('key') key: string, @Query() query: ListFlagsQueryDto): Promise<FlagList> {
+    const project = await this.findProject(key);
+
+    const after = query.cursor === undefined ? undefined : decodeCursor(query.cursor);
+
+    if (query.cursor !== undefined && after === undefined) {
+      throw new ProblemException(400, 'INVALID_CURSOR');
+    }
+    const { page, more } = await this.flags.list(project.id, {
+      search: query.search,
+      archived: query.archived,
+      source: query.source,
+      limit: query.limit,
+      after,
+    });
+
+    const last = page.at(-1);
+    return {
+      items: page.map(toListItem),
+      ...(more && last !== undefined ? { nextCursor: encodeCursor(last.flag.key) } : {}),
+    };
   }
 
   @Get(':flag')

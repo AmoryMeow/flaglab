@@ -61,7 +61,13 @@ const STATE_ROWS = [
   ['production', false, null, OUTCOME],
 ];
 
-type Answers = { inserted?: unknown[]; found?: unknown[]; outcomes?: unknown[]; failure?: Error };
+type Answers = {
+  inserted?: unknown[];
+  found?: unknown[];
+  outcomes?: unknown[];
+  pageStates?: unknown[];
+  failure?: Error;
+};
 
 function uniqueViolation(constraint: string): DatabaseError {
   return Object.assign(new DatabaseError('duplicate key value', 0, 'error'), {
@@ -76,6 +82,7 @@ function serviceAnswering({
   inserted = [FLAG_ROW],
   found = [FLAG_ROW],
   outcomes = [],
+  pageStates = [],
   failure,
 }: Answers): {
   service: FlagsService;
@@ -94,9 +101,11 @@ function serviceAnswering({
       : text.includes('from "environments"')
         ? ENVIRONMENT_IDS.map((id) => [id])
         : text.includes('from "flag_environments"')
-          ? text.includes('"enabled"')
-            ? STATE_ROWS
-            : outcomes
+          ? text.includes(' in (')
+            ? pageStates
+            : text.includes('"enabled"')
+              ? STATE_ROWS
+              : outcomes
           : text.includes('from "flags"')
             ? found
             : [];
@@ -293,5 +302,86 @@ describe('updating a flag', () => {
     });
     await service.update(PROJECT_ID, 'layout', { variants: variantsWithout('a'), offVariant: 'c' });
     expect(updated(statements)).toMatch(/set "variants" = \$1, "off_variant" = \$2 where/);
+  });
+});
+
+const SECOND_ID = '00000000-0000-4000-8000-000000000006';
+const SECOND_ROW = [SECOND_ID, ...FLAG_ROW.slice(1, 2), 'beta', ...FLAG_ROW.slice(3)];
+
+const QUERY = {
+  search: undefined,
+  archived: false,
+  source: undefined,
+  limit: 50,
+  after: undefined,
+};
+
+const listed = (statements: { text: string; values: unknown[] }[]) =>
+  statements.find(({ text }) => text.includes('from "flags"'));
+
+describe('listing flags', () => {
+  it('reads active flags of the project by key, one more than the limit', async () => {
+    const { service, statements } = serviceAnswering({ found: [] });
+    await service.list(PROJECT_ID, { ...QUERY, limit: 2 });
+    const statement = listed(statements);
+    expect(statement?.text).toMatch(/"archived_at" is null/);
+    expect(statement?.text).toMatch(/order by "flags"."key" COLLATE "C" limit \$\d+$/);
+    expect(statement?.values).toEqual([PROJECT_ID, 3]);
+  });
+
+  it('adds the archived, source, search and cursor filters it is given', async () => {
+    const { service, statements } = serviceAnswering({ found: [] });
+    await service.list(PROJECT_ID, {
+      search: '50%',
+      archived: true,
+      source: 'code',
+      limit: 50,
+      after: 'beta',
+    });
+    const statement = listed(statements);
+    expect(statement?.text).toMatch(/"archived_at" is not null/);
+    expect(statement?.text).toMatch(/"flags"."key" ilike \$\d+ or "flags"."name" ilike \$\d+/);
+    expect(statement?.text).toMatch(/"flags"."key" COLLATE "C" > \$\d+/);
+    expect(statement?.values).toEqual([PROJECT_ID, 'code', '%50\\%%', '%50\\%%', 'beta', 51]);
+  });
+
+  it('returns an empty page without reading states', async () => {
+    const { service, statements } = serviceAnswering({ found: [] });
+    await expect(service.list(PROJECT_ID, QUERY)).resolves.toEqual({ page: [], more: false });
+    expect(statements.some(({ text }) => text.includes('from "flag_environments"'))).toBe(false);
+  });
+
+  it('keeps the extra flag for the next page and gives every flag its own states', async () => {
+    const { service, statements } = serviceAnswering({
+      found: [FLAG_ROW, SECOND_ROW, [...FLAG_ROW]],
+      pageStates: [
+        [FLAG_ID, 'dev', true, null, OUTCOME],
+        [SECOND_ID, 'dev', false, null, OUTCOME],
+        [FLAG_ID, 'production', false, null, OUTCOME],
+      ],
+    });
+    const { page, more } = await service.list(PROJECT_ID, { ...QUERY, limit: 2 });
+    expect(more).toBe(true);
+    expect(
+      page.map(({ flag, states }) => [flag.key, states.map((state) => state.environment)]),
+    ).toEqual([
+      ['new-checkout', ['dev', 'production']],
+      ['beta', ['dev']],
+    ]);
+    expect(page[0]?.states[0]).toEqual({
+      environment: 'dev',
+      enabled: true,
+      killedAt: null,
+      defaultOutcome: OUTCOME,
+    });
+    const states = statements.find(({ text }) => text.includes(' in ('));
+    expect(states?.values).toEqual([FLAG_ID, SECOND_ID]);
+  });
+
+  it('says no page follows when the extra flag does not come back', async () => {
+    const { service } = serviceAnswering({ found: [FLAG_ROW] });
+    await expect(service.list(PROJECT_ID, { ...QUERY, limit: 1 })).resolves.toMatchObject({
+      more: false,
+    });
   });
 });
