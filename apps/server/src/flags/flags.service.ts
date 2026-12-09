@@ -3,6 +3,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   BOOLEAN_FLAG_VARIANTS,
   type createFlagSchema,
+  type killFlagSchema,
   referencedVariants,
   type updateFlagSchema,
 } from '@flaglab/contracts';
@@ -17,6 +18,9 @@ import { containsPattern } from '#src/flags/flag-list.js';
 export type FlagRow = typeof flags.$inferSelect;
 export type CreateFlagInput = z.output<typeof createFlagSchema>;
 export type UpdateFlagInput = z.output<typeof updateFlagSchema>;
+export type KillFlagInput = z.output<typeof killFlagSchema>;
+
+type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 /** The state of a flag in one environment, with the environment's key. */
 export type FlagState = {
@@ -99,20 +103,7 @@ export class FlagsService {
     key: string,
     input: UpdateFlagInput,
   ): Promise<FlagWithStates | undefined> {
-    const found = await this.db.transaction(async (tx) => {
-      const [flag] = await tx
-        .select()
-        .from(flags)
-        .where(and(eq(flags.projectId, projectId), eq(flags.key, key)))
-        .for('update');
-      if (flag === undefined) {
-        return false;
-      }
-
-      if (flag.archivedAt !== null) {
-        throw new ProblemException(409, 'FLAG_ARCHIVED');
-      }
-
+    return this.change(projectId, key, { rejectArchived: true }, async (tx, flag) => {
       if (flag.type === 'boolean' && input.variants !== undefined) {
         throw new ProblemException(400, 'BOOLEAN_VARIANTS_FIXED');
       }
@@ -164,14 +155,89 @@ export class FlagsService {
           offVariant: input.offVariant,
         })
         .where(eq(flags.id, flag.id));
-
-      return true;
     });
-    if (!found) {
-      return undefined;
-    }
+  }
 
-    return this.find(projectId, key);
+  async setEnabled(
+    projectId: string,
+    key: string,
+    environmentId: string,
+    enabled: boolean,
+  ): Promise<FlagWithStates | undefined> {
+    return this.change(projectId, key, { rejectArchived: true }, async (tx, flag) => {
+      await tx
+        .update(flagEnvironments)
+        .set(enabled ? { enabled: true, killedAt: null } : { enabled: false })
+        .where(
+          and(
+            eq(flagEnvironments.flagId, flag.id),
+            eq(flagEnvironments.environmentId, environmentId),
+          ),
+        );
+    });
+  }
+
+  async kill(
+    projectId: string,
+    key: string,
+    input: KillFlagInput,
+  ): Promise<FlagWithStates | undefined> {
+    return this.change(projectId, key, { rejectArchived: true }, async (tx, flag) => {
+      const projectEnvironments = await tx
+        .select({ id: environments.id, key: environments.key })
+        .from(environments)
+        .where(eq(environments.projectId, projectId));
+
+      const ids: string[] = [];
+      if ('allEnvironments' in input) {
+        for (const environment of projectEnvironments) {
+          ids.push(environment.id);
+        }
+      } else {
+        for (const name of input.environments) {
+          const environment = projectEnvironments.find((candidate) => candidate.key === name);
+          if (environment === undefined) {
+            throw new ProblemException(
+              400,
+              'UNKNOWN_ENVIRONMENT',
+              `Environment ${name} does not exist`,
+            );
+          }
+          ids.push(environment.id);
+        }
+      }
+
+      await tx
+        .update(flagEnvironments)
+        .set({ enabled: false, killedAt: new Date() })
+        .where(
+          and(
+            eq(flagEnvironments.flagId, flag.id),
+            inArray(flagEnvironments.environmentId, ids),
+            eq(flagEnvironments.enabled, true),
+          ),
+        );
+    });
+  }
+
+  async archive(projectId: string, key: string): Promise<FlagWithStates | undefined> {
+    return this.change(projectId, key, { rejectArchived: false }, async (tx, flag) => {
+      if (flag.archivedAt === null) {
+        await tx.update(flags).set({ archivedAt: new Date() }).where(eq(flags.id, flag.id));
+      }
+    });
+  }
+
+  async unarchive(projectId: string, key: string): Promise<FlagWithStates | undefined> {
+    return this.change(projectId, key, { rejectArchived: false }, async (tx, flag) => {
+      if (flag.archivedAt !== null) {
+        await tx.update(flags).set({ archivedAt: null }).where(eq(flags.id, flag.id));
+        await tx
+          .update(flagEnvironments)
+          .set({ enabled: false, killedAt: null })
+          .where(eq(flagEnvironments.flagId, flag.id));
+      }
+    });
   }
 
   async list(projectId: string, query: FlagListQuery): Promise<FlagPage> {
@@ -260,5 +326,32 @@ export class FlagsService {
       .where(eq(flagEnvironments.flagId, flag.id))
       .orderBy(asc(environments.position));
     return { flag, states };
+  }
+
+  private async change(
+    projectId: string,
+    key: string,
+    options: { rejectArchived: boolean },
+    apply: (tx: Transaction, flag: FlagRow) => Promise<void>,
+  ): Promise<FlagWithStates | undefined> {
+    const found = await this.db.transaction(async (tx) => {
+      const [flag] = await tx
+        .select()
+        .from(flags)
+        .where(and(eq(flags.projectId, projectId), eq(flags.key, key)))
+        .for('update');
+      if (flag === undefined) {
+        return false;
+      }
+      if (options.rejectArchived && flag.archivedAt !== null) {
+        throw new ProblemException(409, 'FLAG_ARCHIVED');
+      }
+      await apply(tx, flag);
+      return true;
+    });
+    if (!found) {
+      return undefined;
+    }
+    return this.find(projectId, key);
   }
 }

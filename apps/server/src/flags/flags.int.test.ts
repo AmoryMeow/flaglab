@@ -361,10 +361,9 @@ describe('updating a flag', () => {
     expect(reply.body).toMatchObject({ code });
   });
 
-  // Archiving arrives with a later endpoint, so the flag is archived in the database here.
   it('answers 409 FLAG_ARCHIVED for an archived flag', async () => {
     await create({ type: 'boolean', key: 'patch-archived', name: 'Archived' });
-    await query(`UPDATE flags SET archived_at = now() WHERE key = 'patch-archived'`);
+    expect((await call('POST', `${flagsPath()}/patch-archived/archive`)).status).toBe(200);
     const reply = await patch('patch-archived', { name: 'Renamed' });
     expect(reply.status).toBe(409);
     expect(reply.body).toMatchObject({ code: 'FLAG_ARCHIVED' });
@@ -383,6 +382,152 @@ describe('updating a flag', () => {
       const flag = flagSchema.parse((await call('GET', `${flagsPath()}/${key}`)).body);
       expect(keysOf(flag)).toContain(flag.offVariant);
     }
+  });
+});
+
+const action = (key: string, path: string, body?: unknown): Promise<Reply> =>
+  call('POST', `${flagsPath()}/${key}/${path}`, body);
+
+type Environment = Flag['environments'][number];
+
+function states(reply: Reply): Record<string, Pick<Environment, 'enabled' | 'killedAt'>> {
+  expect(reply.status).toBe(200);
+  return Object.fromEntries(
+    flagSchema
+      .parse(reply.body)
+      .environments.map(({ key, enabled, killedAt }) => [key, { enabled, killedAt }]),
+  );
+}
+
+const on = { enabled: true, killedAt: null };
+const off = { enabled: false, killedAt: null };
+const killed = { enabled: false, killedAt: timestamp };
+
+describe('changing the state of a flag', () => {
+  it('turns a flag on and off in one environment and answers 200 with the flag', async () => {
+    await create({ type: 'boolean', key: 'state-toggle', name: 'Toggle' });
+    expect(states(await action('state-toggle', 'environments/staging/enable'))).toEqual({
+      dev: off,
+      staging: on,
+      production: off,
+    });
+    expect(states(await action('state-toggle', 'environments/staging/disable'))).toEqual({
+      dev: off,
+      staging: off,
+      production: off,
+    });
+  });
+
+  it('kills a flag where it is on, keeps the time when it is turned off, and clears it when turned on', async () => {
+    await create({ type: 'boolean', key: 'state-kill', name: 'Kill' });
+    await action('state-kill', 'environments/staging/enable');
+    await action('state-kill', 'environments/production/enable');
+    const reply = await action('state-kill', 'kill', { environments: ['dev', 'production'] });
+    expect(states(reply)).toEqual({ dev: off, staging: on, production: killed });
+
+    const killedAt = states(reply)['production']?.killedAt;
+    const disabled = await action('state-kill', 'environments/production/disable');
+    expect(states(disabled)['production']).toEqual({ enabled: false, killedAt });
+    const enabled = await action('state-kill', 'environments/production/enable');
+    expect(states(enabled)['production']).toEqual(on);
+  });
+
+  it('kills a flag in every environment where it is on', async () => {
+    await create({ type: 'boolean', key: 'state-kill-all', name: 'Kill all' });
+    await action('state-kill-all', 'environments/dev/enable');
+    await action('state-kill-all', 'environments/production/enable');
+    const reply = await action('state-kill-all', 'kill', { allEnvironments: true });
+    expect(states(reply)).toEqual({ dev: killed, staging: off, production: killed });
+  });
+
+  it('answers 400 UNKNOWN_ENVIRONMENT for an environment the project lacks, and kills nothing', async () => {
+    await create({ type: 'boolean', key: 'state-kill-unknown', name: 'Kill unknown' });
+    await action('state-kill-unknown', 'environments/dev/enable');
+    const reply = await action('state-kill-unknown', 'kill', { environments: ['dev', 'qa'] });
+    expect(reply.status).toBe(400);
+    expect(reply.body).toMatchObject({
+      code: 'UNKNOWN_ENVIRONMENT',
+      detail: 'Environment qa does not exist',
+    });
+    expect(states(await call('GET', `${flagsPath()}/state-kill-unknown`))['dev']).toEqual(on);
+  });
+
+  it.each([
+    ['an empty body', {}],
+    ['both environments and allEnvironments', { environments: ['dev'], allEnvironments: true }],
+    ['an empty list of environments', { environments: [] }],
+    ['allEnvironments set to false', { allEnvironments: false }],
+  ])('answers 400 VALIDATION_FAILED to a kill with %s', async (_label, body) => {
+    const reply = await action('new-checkout', 'kill', body);
+    expect(reply.status).toBe(400);
+    expect(reply.body).toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+
+  it('archives a flag once, and brings it back off everywhere', async () => {
+    await create({ type: 'boolean', key: 'state-archive', name: 'Archive' });
+    await action('state-archive', 'environments/dev/enable');
+    await action('state-archive', 'environments/production/enable');
+    await action('state-archive', 'kill', { environments: ['production'] });
+
+    const archived = flagSchema.parse((await action('state-archive', 'archive')).body);
+    expect(archived.archivedAt).toEqual(timestamp);
+    const again = flagSchema.parse((await action('state-archive', 'archive')).body);
+    expect(again.archivedAt).toBe(archived.archivedAt);
+
+    const restored = await action('state-archive', 'unarchive');
+    expect(flagSchema.parse(restored.body).archivedAt).toBeNull();
+    expect(states(restored)).toEqual({ dev: off, staging: off, production: off });
+  });
+
+  it('leaves an active flag as it is when asked to unarchive it', async () => {
+    await create({ type: 'boolean', key: 'state-unarchive-active', name: 'Active' });
+    await action('state-unarchive-active', 'environments/dev/enable');
+    const reply = await action('state-unarchive-active', 'unarchive');
+    expect(states(reply)).toEqual({ dev: on, staging: off, production: off });
+  });
+
+  it.each([
+    ['turning on', 'environments/dev/enable', undefined],
+    ['turning off', 'environments/dev/disable', undefined],
+    ['killing', 'kill', { allEnvironments: true }],
+  ])('answers 409 FLAG_ARCHIVED to %s an archived flag', async (_label, path, body) => {
+    const key = `state-archived-${path.split('/').join('-')}`;
+    await create({ type: 'boolean', key, name: 'Archived' });
+    await action(key, 'archive');
+    const reply = await action(key, path, body);
+    expect(reply.status).toBe(409);
+    expect(reply.body).toMatchObject({ code: 'FLAG_ARCHIVED' });
+  });
+
+  it.each([
+    ['an unknown project', '/projects/nope/flags/new-checkout/archive', 'PROJECT_NOT_FOUND'],
+    ['an unknown flag', '/projects/cartly/flags/nope/archive', 'FLAG_NOT_FOUND'],
+    ['an unknown flag', '/projects/cartly/flags/nope/environments/dev/enable', 'FLAG_NOT_FOUND'],
+    [
+      'a flag key outside the key format',
+      '/projects/cartly/flags/New-Checkout/unarchive',
+      'FLAG_NOT_FOUND',
+    ],
+    [
+      'an unknown environment',
+      '/projects/cartly/flags/new-checkout/environments/qa/enable',
+      'ENVIRONMENT_NOT_FOUND',
+    ],
+    [
+      'an environment key outside the key format',
+      '/projects/cartly/flags/new-checkout/environments/Dev/disable',
+      'ENVIRONMENT_NOT_FOUND',
+    ],
+  ])('answers 404 for %s', async (_label, path, code) => {
+    const reply = await call('POST', path);
+    expect(reply.status).toBe(404);
+    expect(reply.body).toMatchObject({ code });
+  });
+
+  it('answers 404 FLAG_NOT_FOUND to a kill of an unknown flag', async () => {
+    const reply = await action('nope', 'kill', { allEnvironments: true });
+    expect(reply.status).toBe(404);
+    expect(reply.body).toMatchObject({ code: 'FLAG_NOT_FOUND' });
   });
 });
 

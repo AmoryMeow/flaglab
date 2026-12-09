@@ -1,10 +1,12 @@
-import { Body, Controller, Get, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
 import { ApiBody, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import {
   createFlagSchema,
+  environmentKeySchema,
   flagListSchema,
   flagSchema,
   keySchema,
+  killFlagSchema,
   listFlagsQuerySchema,
   projectKeySchema,
   updateFlagSchema,
@@ -19,13 +21,25 @@ import {
   type CreateFlagInput,
   type FlagWithStates,
   FlagsService,
+  type KillFlagInput,
 } from '#src/flags/flags.service.js';
 import { ApiProblemResponse } from '#src/openapi/problem-response.js';
-import { type ProjectRow, ProjectsService } from '#src/projects/projects.service.js';
+import {
+  type EnvironmentRow,
+  type ProjectRow,
+  ProjectsService,
+} from '#src/projects/projects.service.js';
 
-// A class cannot extend the DTO of a union, so `body` has no DTO class for the global pipe to find in
-// its metadata. The pipe on @Body validates it instead, and @ApiBody describes it.
-const CreateFlagDto = createZodDto(createFlagSchema);
+// A class cannot extend the DTO of a union, so these bodies have no DTO class for the global pipe to
+// find in their metadata. The pipe on @Body validates them instead, and @ApiBody describes them.
+// createZodDto calls every class it makes AugmentedZodDto, and Swagger keeps one model per class
+// name, so each gets its own.
+const CreateFlagDto = Object.defineProperty(createZodDto(createFlagSchema), 'name', {
+  value: 'CreateFlagDto',
+});
+const KillFlagDto = Object.defineProperty(createZodDto(killFlagSchema), 'name', {
+  value: 'KillFlagDto',
+});
 class UpdateFlagDto extends createZodDto(updateFlagSchema) {}
 class FlagDto extends createZodDto(flagSchema) {}
 class ListFlagsQueryDto extends createZodDto(listFlagsQuerySchema) {}
@@ -164,6 +178,80 @@ export class FlagsController {
     return toFlag(updated);
   }
 
+  @Post(':flag/environments/:environment/enable')
+  @HttpCode(200)
+  @ApiOkResponse({ type: FlagDto })
+  @ApiProblemResponse(
+    404,
+    'No such project, flag or environment: PROJECT_NOT_FOUND, FLAG_NOT_FOUND, ENVIRONMENT_NOT_FOUND',
+  )
+  @ApiProblemResponse(409, 'The flag is archived: FLAG_ARCHIVED')
+  async enable(
+    @Param('key') key: string,
+    @Param('flag') flagKey: string,
+    @Param('environment') environmentKey: string,
+  ): Promise<Flag> {
+    const project = await this.findProject(key);
+    const environment = await this.findEnvironment(project, environmentKey);
+    return this.changeFlag(flagKey, () =>
+      this.flags.setEnabled(project.id, flagKey, environment.id, true),
+    );
+  }
+
+  @Post(':flag/environments/:environment/disable')
+  @HttpCode(200)
+  @ApiOkResponse({ type: FlagDto })
+  @ApiProblemResponse(
+    404,
+    'No such project, flag or environment: PROJECT_NOT_FOUND, FLAG_NOT_FOUND, ENVIRONMENT_NOT_FOUND',
+  )
+  @ApiProblemResponse(409, 'The flag is archived: FLAG_ARCHIVED')
+  async disable(
+    @Param('key') key: string,
+    @Param('flag') flagKey: string,
+    @Param('environment') environmentKey: string,
+  ): Promise<Flag> {
+    const project = await this.findProject(key);
+    const environment = await this.findEnvironment(project, environmentKey);
+    return this.changeFlag(flagKey, () =>
+      this.flags.setEnabled(project.id, flagKey, environment.id, false),
+    );
+  }
+
+  @Post(':flag/kill')
+  @HttpCode(200)
+  @ApiBody({ type: KillFlagDto })
+  @ApiOkResponse({ type: FlagDto })
+  @ApiProblemResponse(400, 'The request is invalid: VALIDATION_FAILED, UNKNOWN_ENVIRONMENT')
+  @ApiProblemResponse(404, 'No such project or flag: PROJECT_NOT_FOUND, FLAG_NOT_FOUND')
+  @ApiProblemResponse(409, 'The flag is archived: FLAG_ARCHIVED')
+  async kill(
+    @Param('key') key: string,
+    @Param('flag') flagKey: string,
+    @Body(new RequestValidationPipe(killFlagSchema)) body: KillFlagInput,
+  ): Promise<Flag> {
+    const project = await this.findProject(key);
+    return this.changeFlag(flagKey, () => this.flags.kill(project.id, flagKey, body));
+  }
+
+  @Post(':flag/archive')
+  @HttpCode(200)
+  @ApiOkResponse({ type: FlagDto })
+  @ApiProblemResponse(404, 'No such project or flag: PROJECT_NOT_FOUND, FLAG_NOT_FOUND')
+  async archive(@Param('key') key: string, @Param('flag') flagKey: string): Promise<Flag> {
+    const project = await this.findProject(key);
+    return this.changeFlag(flagKey, () => this.flags.archive(project.id, flagKey));
+  }
+
+  @Post(':flag/unarchive')
+  @HttpCode(200)
+  @ApiOkResponse({ type: FlagDto })
+  @ApiProblemResponse(404, 'No such project or flag: PROJECT_NOT_FOUND, FLAG_NOT_FOUND')
+  async unarchive(@Param('key') key: string, @Param('flag') flagKey: string): Promise<Flag> {
+    const project = await this.findProject(key);
+    return this.changeFlag(flagKey, () => this.flags.unarchive(project.id, flagKey));
+  }
+
   // A key outside the key format cannot belong to a project, so it is not looked up.
   private async findProject(key: string): Promise<ProjectRow> {
     const project = projectKeySchema.safeParse(key).success
@@ -173,5 +261,29 @@ export class FlagsController {
       throw new ProblemException(404, 'PROJECT_NOT_FOUND');
     }
     return project;
+  }
+
+  private async findEnvironment(
+    project: ProjectRow,
+    environmentKey: string,
+  ): Promise<EnvironmentRow> {
+    const environment = environmentKeySchema.safeParse(environmentKey).success
+      ? await this.projects.findEnvironment(project.id, environmentKey)
+      : undefined;
+    if (environment === undefined) {
+      throw new ProblemException(404, 'ENVIRONMENT_NOT_FOUND');
+    }
+    return environment;
+  }
+
+  private async changeFlag(
+    flagKey: string,
+    change: () => Promise<FlagWithStates | undefined>,
+  ): Promise<Flag> {
+    const changed = keySchema.safeParse(flagKey).success ? await change() : undefined;
+    if (changed === undefined) {
+      throw new ProblemException(404, 'FLAG_NOT_FOUND');
+    }
+    return toFlag(changed);
   }
 }

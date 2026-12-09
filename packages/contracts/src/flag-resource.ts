@@ -2,7 +2,7 @@ import { z } from 'zod';
 import { checkVariantList, checkVariants, type ReportIssue } from '#src/flag.js';
 import { keySchema } from '#src/keys.js';
 import { outcomeRequestSchema, outcomeSchema } from '#src/outcome.js';
-import { nameSchema } from '#src/project.js';
+import { environmentKeySchema, nameSchema } from '#src/project.js';
 
 // The server gives every boolean flag these variants. Their keys are `true` and `false`, not `on`
 // and `off`, so that an off variant never reads as "off variant: on".
@@ -185,3 +185,14 @@ export const flagListSchema = z
     nextCursor: z.exactOptional(z.string().meta({ description: 'Absent on the last page.' })),
   })
   .meta({ id: 'FlagList', description: 'Flags ordered by key.' });
+
+export const killFlagSchema = z
+  .xor([
+    z.strictObject({ environments: z.array(environmentKeySchema).min(1) }),
+    z.strictObject({ allEnvironments: z.literal(true) }),
+  ])
+  .meta({
+    id: 'KillFlag',
+    description:
+      'Name either environments or allEnvironments. The flag is turned off where it is on, and the time of the kill is kept until it is turned on again.',
+  });

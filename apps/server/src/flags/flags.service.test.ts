@@ -10,6 +10,7 @@ const ENVIRONMENT_IDS = [
   '00000000-0000-4000-8000-00000000000a',
   '00000000-0000-4000-8000-00000000000b',
 ];
+const ENVIRONMENT_KEYS = ['dev', 'production'];
 
 const OUTCOME = { kind: 'variant', variant: 'true' } as const;
 
@@ -99,7 +100,7 @@ function serviceAnswering({
     const rows = text.startsWith('insert into "flags"')
       ? inserted
       : text.includes('from "environments"')
-        ? ENVIRONMENT_IDS.map((id) => [id])
+        ? ENVIRONMENT_IDS.map((id, index) => [id, ENVIRONMENT_KEYS[index]])
         : text.includes('from "flag_environments"')
           ? text.includes(' in (')
             ? pageStates
@@ -302,6 +303,133 @@ describe('updating a flag', () => {
     });
     await service.update(PROJECT_ID, 'layout', { variants: variantsWithout('a'), offVariant: 'c' });
     expect(updated(statements)).toMatch(/set "variants" = \$1, "off_variant" = \$2 where/);
+  });
+});
+
+const ARCHIVED_ROW = [...FLAG_ROW.slice(0, 11), '2026-12-06 11:00:00+00', FLAG_ROW[12]];
+
+const writes = (statements: { text: string; values: unknown[] }[]) =>
+  statements.filter(({ text }) => text.startsWith('update '));
+
+describe('changing the state of a flag', () => {
+  it('turns a flag on in one environment and clears the time it was killed', async () => {
+    const { service, statements } = serviceAnswering({});
+    await service.setEnabled(PROJECT_ID, 'new-checkout', ENVIRONMENT_IDS[1] ?? '', true);
+    expect(writes(statements)).toEqual([
+      {
+        text: expect.stringMatching(
+          /^update "flag_environments" set "enabled" = \$1, "killed_at" = \$2 where \("flag_environments"\."flag_id" = \$3 and "flag_environments"\."environment_id" = \$4\)$/,
+        ),
+        values: [true, null, FLAG_ID, ENVIRONMENT_IDS[1]],
+      },
+    ]);
+  });
+
+  it.each([
+    [
+      'turning on',
+      (service: FlagsService) =>
+        service.setEnabled(PROJECT_ID, 'new-checkout', ENVIRONMENT_IDS[0] ?? '', true),
+    ],
+    [
+      'killing',
+      (service: FlagsService) =>
+        service.kill(PROJECT_ID, 'new-checkout', { allEnvironments: true }),
+    ],
+    ['archiving', (service: FlagsService) => service.archive(PROJECT_ID, 'new-checkout')],
+  ])('locks the flag before %s it', async (_label, run) => {
+    const { service, statements } = serviceAnswering({});
+    await run(service);
+    const lock = statements.findIndex(({ text }) => text.endsWith('for update'));
+    expect(lock).toBeGreaterThanOrEqual(0);
+    expect(statements.findIndex(({ text }) => text.startsWith('update '))).toBeGreaterThan(lock);
+  });
+
+  it('turns a flag off and keeps the time it was killed', async () => {
+    const { service, statements } = serviceAnswering({});
+    await service.setEnabled(PROJECT_ID, 'new-checkout', ENVIRONMENT_IDS[0] ?? '', false);
+    expect(writes(statements)).toEqual([
+      {
+        text: expect.stringMatching(/^update "flag_environments" set "enabled" = \$1 where/),
+        values: [false, FLAG_ID, ENVIRONMENT_IDS[0]],
+      },
+    ]);
+  });
+
+  it.each([
+    ['the named environments', { environments: ['production'] }, [ENVIRONMENT_IDS[1]]],
+    ['every environment', { allEnvironments: true as const }, ENVIRONMENT_IDS],
+  ])('kills a flag in %s where it is on', async (_label, input, ids) => {
+    const { service, statements } = serviceAnswering({});
+    await service.kill(PROJECT_ID, 'new-checkout', input);
+    const [kill] = writes(statements);
+    expect(kill?.text).toMatch(
+      /^update "flag_environments" set "enabled" = \$1, "killed_at" = \$2 where .* in \(.*\) and "flag_environments"\."enabled" = \$\d+\)$/,
+    );
+    expect(kill?.values).toEqual([false, expect.any(String), FLAG_ID, ...ids, true]);
+  });
+
+  it('refuses to kill in an environment the project lacks, and writes nothing', async () => {
+    const { service, statements } = serviceAnswering({});
+    await expect(
+      service.kill(PROJECT_ID, 'new-checkout', { environments: ['dev', 'qa'] }),
+    ).rejects.toEqual(
+      new ProblemException(400, 'UNKNOWN_ENVIRONMENT', 'Environment qa does not exist'),
+    );
+    expect(writes(statements)).toEqual([]);
+  });
+
+  it('archives an active flag', async () => {
+    const { service, statements } = serviceAnswering({});
+    await service.archive(PROJECT_ID, 'new-checkout');
+    expect(writes(statements)).toEqual([
+      {
+        text: expect.stringMatching(/^update "flags" set "archived_at" = \$1 where/),
+        values: [expect.any(String), FLAG_ID],
+      },
+    ]);
+  });
+
+  it('brings an archived flag back, off and not killed everywhere', async () => {
+    const { service, statements } = serviceAnswering({ found: [ARCHIVED_ROW] });
+    await service.unarchive(PROJECT_ID, 'new-checkout');
+    expect(writes(statements)).toEqual([
+      {
+        text: expect.stringMatching(/^update "flags" set "archived_at" = \$1 where/),
+        values: [null, FLAG_ID],
+      },
+      {
+        text: expect.stringMatching(
+          /^update "flag_environments" set "enabled" = \$1, "killed_at" = \$2 where "flag_environments"\."flag_id" = \$3$/,
+        ),
+        values: [false, null, FLAG_ID],
+      },
+    ]);
+  });
+
+  it.each([
+    ['archives a flag that is archived already', ARCHIVED_ROW, 'archive'],
+    ['unarchives a flag that is active', FLAG_ROW, 'unarchive'],
+  ] as const)('writes nothing when it %s', async (_label, row, method) => {
+    const { service, statements } = serviceAnswering({ found: [row] });
+    await expect(service[method](PROJECT_ID, 'new-checkout')).resolves.toMatchObject({
+      flag: { id: FLAG_ID },
+    });
+    expect(writes(statements)).toEqual([]);
+  });
+
+  it('refuses to change the state of an archived flag', async () => {
+    const { service, statements } = serviceAnswering({ found: [ARCHIVED_ROW] });
+    await expect(
+      service.setEnabled(PROJECT_ID, 'new-checkout', ENVIRONMENT_IDS[0] ?? '', true),
+    ).rejects.toEqual(new ProblemException(409, 'FLAG_ARCHIVED'));
+    expect(writes(statements)).toEqual([]);
+  });
+
+  it('returns undefined and writes nothing when the project has no such flag', async () => {
+    const { service, statements } = serviceAnswering({ found: [] });
+    await expect(service.archive(PROJECT_ID, 'nope')).resolves.toBeUndefined();
+    expect(writes(statements)).toEqual([]);
   });
 });
 
