@@ -11,7 +11,11 @@ import {
 } from 'vitest';
 import { encodeCursor } from '#src/flags/flag-list.js';
 import { type FlagWithStates, FlagsService } from '#src/flags/flags.service.js';
-import { type ProjectRow, ProjectsService } from '#src/projects/projects.service.js';
+import {
+  type EnvironmentRow,
+  type ProjectRow,
+  ProjectsService,
+} from '#src/projects/projects.service.js';
 import { captureLogs } from '#src/testing/capture-logs.js';
 import { createTestApp } from '#src/testing/create-test-app.js';
 import { stubTestEnv } from '#src/testing/test-env.js';
@@ -20,6 +24,15 @@ const PROJECT: ProjectRow = {
   id: '00000000-0000-4000-8000-000000000001',
   key: 'cartly',
   name: 'Cartly',
+  createdAt: new Date('2026-12-05T10:00:00Z'),
+};
+
+const ENVIRONMENT: EnvironmentRow = {
+  id: '00000000-0000-4000-8000-000000000002',
+  projectId: PROJECT.id,
+  key: 'production',
+  production: true,
+  position: 2,
   createdAt: new Date('2026-12-05T10:00:00Z'),
 };
 
@@ -93,6 +106,9 @@ beforeAll(async () => {
   vi.spyOn(app.get(ProjectsService), 'find').mockImplementation((key) =>
     Promise.resolve(key === PROJECT.key ? PROJECT : undefined),
   );
+  vi.spyOn(app.get(ProjectsService), 'findEnvironment').mockImplementation((projectId, key) =>
+    Promise.resolve(projectId === PROJECT.id && key === ENVIRONMENT.key ? ENVIRONMENT : undefined),
+  );
 });
 
 let service: {
@@ -100,6 +116,10 @@ let service: {
   find: MockInstance<FlagsService['find']>;
   update: MockInstance<FlagsService['update']>;
   list: MockInstance<FlagsService['list']>;
+  setEnabled: MockInstance<FlagsService['setEnabled']>;
+  kill: MockInstance<FlagsService['kill']>;
+  archive: MockInstance<FlagsService['archive']>;
+  unarchive: MockInstance<FlagsService['unarchive']>;
 };
 
 beforeEach(() => {
@@ -109,6 +129,10 @@ beforeEach(() => {
     find: vi.spyOn(flags, 'find').mockResolvedValue(FOUND),
     update: vi.spyOn(flags, 'update').mockResolvedValue(FOUND),
     list: vi.spyOn(flags, 'list').mockResolvedValue({ page: [FOUND], more: false }),
+    setEnabled: vi.spyOn(flags, 'setEnabled').mockResolvedValue(FOUND),
+    kill: vi.spyOn(flags, 'kill').mockResolvedValue(FOUND),
+    archive: vi.spyOn(flags, 'archive').mockResolvedValue(FOUND),
+    unarchive: vi.spyOn(flags, 'unarchive').mockResolvedValue(FOUND),
   };
 });
 
@@ -308,5 +332,74 @@ describe('the flags controller', () => {
     const reply = await call('GET', '/nope/flags');
     expect(reply.body).toMatchObject({ status: 404, code: 'PROJECT_NOT_FOUND' });
     expect(service.list).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['enable', true],
+    ['disable', false],
+  ])('turns a flag on or off with %s in the environment of the path', async (action, enabled) => {
+    const reply = await call(
+      'POST',
+      `/cartly/flags/new-checkout/environments/production/${action}`,
+    );
+    expect(service.setEnabled).toHaveBeenCalledWith(
+      PROJECT.id,
+      'new-checkout',
+      ENVIRONMENT.id,
+      enabled,
+    );
+    expect(reply.status).toBe(200);
+    expect(reply.body).toEqual(SHOWN);
+  });
+
+  it('kills a flag with the validated body', async () => {
+    const reply = await call('POST', '/cartly/flags/new-checkout/kill', {
+      environments: ['production'],
+    });
+    expect(service.kill).toHaveBeenCalledWith(PROJECT.id, 'new-checkout', {
+      environments: ['production'],
+    });
+    expect(reply.status).toBe(200);
+    expect(reply.body).toEqual(SHOWN);
+  });
+
+  it('answers 400 VALIDATION_FAILED to a kill that names no environments, without killing', async () => {
+    const reply = await call('POST', '/cartly/flags/new-checkout/kill', {});
+    expect(reply.body).toMatchObject({ status: 400, code: 'VALIDATION_FAILED' });
+    expect(service.kill).not.toHaveBeenCalled();
+  });
+
+  it.each(['archive', 'unarchive'] as const)('%ss a flag of the project', async (action) => {
+    const reply = await call('POST', `/cartly/flags/new-checkout/${action}`);
+    expect(service[action]).toHaveBeenCalledWith(PROJECT.id, 'new-checkout');
+    expect(reply.status).toBe(200);
+    expect(reply.body).toEqual(SHOWN);
+  });
+
+  it.each([
+    [
+      'an unknown environment',
+      '/cartly/flags/new-checkout/environments/qa/enable',
+      'ENVIRONMENT_NOT_FOUND',
+    ],
+    [
+      'an environment key outside the key format',
+      '/cartly/flags/new-checkout/environments/Production/disable',
+      'ENVIRONMENT_NOT_FOUND',
+    ],
+    ['a flag key outside the key format', '/cartly/flags/New-Checkout/archive', 'FLAG_NOT_FOUND'],
+    ['an unknown project', '/nope/flags/new-checkout/unarchive', 'PROJECT_NOT_FOUND'],
+  ])('answers 404 for %s without a change', async (_label, path, code) => {
+    const reply = await call('POST', path);
+    expect(reply.body).toMatchObject({ status: 404, code });
+    expect(service.setEnabled).not.toHaveBeenCalled();
+    expect(service.archive).not.toHaveBeenCalled();
+    expect(service.unarchive).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 FLAG_NOT_FOUND when the service finds no such flag', async () => {
+    service.kill.mockResolvedValue(undefined);
+    const reply = await call('POST', '/cartly/flags/nope/kill', { allEnvironments: true });
+    expect(reply.body).toMatchObject({ status: 404, code: 'FLAG_NOT_FOUND' });
   });
 });

@@ -19,6 +19,7 @@ export {
   createFlagSchema,
   flagListSchema,
   flagSchema,
+  killFlagSchema,
   listFlagsQuerySchema,
   updateFlagSchema,
 } from '#src/flag-resource.js';

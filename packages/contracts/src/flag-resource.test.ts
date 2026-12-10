@@ -3,6 +3,7 @@ import {
   createFlagSchema,
   flagListSchema,
   flagSchema,
+  killFlagSchema,
   listFlagsQuerySchema,
   outcomeRequestSchema,
   outcomeSchema,
@@ -363,5 +364,25 @@ describe('a flag list in a response', () => {
   it('accepts a page with or without nextCursor', () => {
     expect(flagListSchema.safeParse({ items: [item] }).success).toBe(true);
     expect(flagListSchema.safeParse({ items: [item], nextCursor: 'x' }).success).toBe(true);
+  });
+});
+
+describe('the kill request', () => {
+  it.each([
+    ['named environments', { environments: ['production', 'staging'] }],
+    ['all environments', { allEnvironments: true }],
+  ])('takes %s', (_label, body) => {
+    expect(killFlagSchema.parse(body)).toEqual(body);
+  });
+
+  it.each([
+    ['an empty body', {}],
+    ['both fields', { environments: ['production'], allEnvironments: true }],
+    ['an empty list', { environments: [] }],
+    ['allEnvironments false', { allEnvironments: false }],
+    ['an environment key outside the key format', { environments: ['Production'] }],
+    ['an unknown field', { environments: ['production'], reason: 'incident' }],
+  ])('rejects %s', (_label, body) => {
+    expect(killFlagSchema.safeParse(body).success).toBe(false);
   });
 });

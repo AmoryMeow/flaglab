@@ -100,4 +100,40 @@ describe('the flags API in the OpenAPI document', () => {
       expect(operation?.responses[status]).toMatchObject(problem);
     }
   });
+
+  it.each([
+    ['/environments/{environment}/enable', ['404', '409']],
+    ['/environments/{environment}/disable', ['404', '409']],
+    ['/kill', ['400', '404', '409']],
+    ['/archive', ['404']],
+    ['/unarchive', ['404']],
+  ])('describes %s as a POST answering 200 with the flag, and its errors', (path, statuses) => {
+    const operation = doc.paths[`/api/v1/projects/{key}/flags/{flag}${path}`]?.post;
+    expect(operation?.responses['200']).toMatchObject(flag);
+    expect(operation?.responses).not.toHaveProperty('201');
+    for (const status of statuses) {
+      expect(operation?.responses[status]).toMatchObject(problem);
+    }
+  });
+
+  it('describes the kill request, closed to unknown fields', () => {
+    const operation = doc.paths['/api/v1/projects/{key}/flags/{flag}/kill']?.post;
+    expect(operation?.requestBody).toMatchObject({
+      content: { 'application/json': { schema: { $ref: '#/components/schemas/KillFlag' } } },
+    });
+    expect(doc.components?.schemas?.['KillFlag']).toMatchObject({
+      oneOf: [
+        {
+          additionalProperties: false,
+          properties: { environments: { type: 'array', minItems: 1 } },
+          required: ['environments'],
+        },
+        {
+          additionalProperties: false,
+          properties: { allEnvironments: { type: 'boolean', enum: [true] } },
+          required: ['allEnvironments'],
+        },
+      ],
+    });
+  });
 });
