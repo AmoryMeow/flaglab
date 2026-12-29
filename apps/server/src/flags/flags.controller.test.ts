@@ -33,6 +33,7 @@ const ENVIRONMENT: EnvironmentRow = {
   key: 'production',
   production: true,
   position: 2,
+  revision: 0,
   createdAt: new Date('2026-12-05T10:00:00Z'),
 };
 
@@ -58,12 +59,13 @@ const FOUND: FlagWithStates = {
     createdAt: new Date('2026-12-06T10:00:00Z'),
   },
   states: [
-    { environment: 'dev', enabled: true, killedAt: null, defaultOutcome: OUTCOME },
+    { environment: 'dev', enabled: true, killedAt: null, defaultOutcome: OUTCOME, version: 3 },
     {
       environment: 'production',
       enabled: false,
       killedAt: new Date('2026-12-06T11:00:00Z'),
       defaultOutcome: OUTCOME,
+      version: 4,
     },
   ],
 };
@@ -81,12 +83,13 @@ const SHOWN = {
   archivedAt: '2026-12-06T12:00:00.000Z',
   createdAt: '2026-12-06T10:00:00.000Z',
   environments: [
-    { key: 'dev', enabled: true, killedAt: null, defaultOutcome: OUTCOME },
+    { key: 'dev', enabled: true, killedAt: null, defaultOutcome: OUTCOME, version: 3 },
     {
       key: 'production',
       enabled: false,
       killedAt: '2026-12-06T11:00:00.000Z',
       defaultOutcome: OUTCOME,
+      version: 4,
     },
   ],
 };

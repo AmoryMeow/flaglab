@@ -10,6 +10,7 @@ export const PG_POOL = Symbol('PG_POOL');
 export const DATABASE = Symbol('DATABASE');
 
 export type Database = NodePgDatabase;
+export type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 @Module({
   imports: [ConfigModule],

@@ -18,7 +18,8 @@ describe('the migrated schema', () => {
     const { rows } = await pool.query<{ name: string; type: string }>(
       `SELECT conname AS name, contype AS type FROM pg_constraint
        WHERE conrelid IN ('projects'::regclass, 'environments'::regclass, 'api_keys'::regclass,
-                         'flags'::regclass, 'flag_environments'::regclass)
+                         'flags'::regclass, 'flag_environments'::regclass,
+                         'flag_versions'::regclass)
          AND contype IN ('p', 'u', 'f', 'c')
        ORDER BY conname`,
     );
@@ -33,6 +34,8 @@ describe('the migrated schema', () => {
       { name: 'flag_environments_environment_id_fkey', type: 'f' },
       { name: 'flag_environments_flag_id_fkey', type: 'f' },
       { name: 'flag_environments_pkey', type: 'p' },
+      { name: 'flag_versions_flag_environment_fkey', type: 'f' },
+      { name: 'flag_versions_pkey', type: 'p' },
       { name: 'flags_pkey', type: 'p' },
       { name: 'flags_project_id_fkey', type: 'f' },
       { name: 'flags_project_id_key_unique', type: 'u' },

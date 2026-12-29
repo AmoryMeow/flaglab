@@ -1,10 +1,12 @@
-import type { outcomeSchema } from '@flaglab/contracts';
+import type { flagConfigSchema, outcomeSchema } from '@flaglab/contracts';
+import type { Rule } from '@flaglab/rules';
 import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
   foreignKey,
   index,
+  integer,
   jsonb,
   pgTable,
   primaryKey,
@@ -18,6 +20,8 @@ import { environments, projects } from './projects.js';
 
 export type FlagVariant = { key: string; value: string | boolean };
 export type Outcome = z.output<typeof outcomeSchema>;
+export type FlagSnapshot = z.output<typeof flagConfigSchema>;
+export type VersionChange = 'create';
 
 export const flags = pgTable(
   'flags',
@@ -30,7 +34,7 @@ export const flags = pgTable(
     owner: text(),
     type: text().notNull(),
     source: text().notNull(),
-    // Read and written with the flag as a whole, and copied whole into published versions (#15).
+    // Read and written with the flag as a whole, and copied whole into published versions.
     variants: jsonb().notNull().$type<FlagVariant[]>(),
     offVariant: text('off_variant').notNull(),
     salt: text().notNull(),
@@ -50,7 +54,7 @@ export const flags = pgTable(
   ],
 );
 
-// The current state of a flag in each environment; published versions (#15) are added beside it.
+// The current state of a flag in each environment. Its published versions are in flag_versions.
 export const flagEnvironments = pgTable(
   'flag_environments',
   {
@@ -60,6 +64,9 @@ export const flagEnvironments = pgTable(
     // For the admin only: in the SDK configuration a killed flag is just disabled.
     killedAt: timestamp('killed_at', { withTimezone: true }),
     defaultOutcome: jsonb('default_outcome').notNull().$type<Outcome>(),
+    rules: jsonb().notNull().default([]).$type<readonly Rule[]>(),
+    // The number of the latest published version; 0 only inside the transaction that creates the flag.
+    version: integer().notNull().default(0),
   },
   (table) => [
     primaryKey({ name: 'flag_environments_pkey', columns: [table.flagId, table.environmentId] }),
@@ -75,5 +82,29 @@ export const flagEnvironments = pgTable(
     }),
     // The configuration of one environment is built from all of its flags (#16).
     index('flag_environments_environment_id_idx').on(table.environmentId),
+  ],
+);
+
+// Append-only: nothing updates or deletes a published version.
+export const flagVersions = pgTable(
+  'flag_versions',
+  {
+    flagId: uuid('flag_id').notNull(),
+    environmentId: uuid('environment_id').notNull(),
+    version: integer().notNull(),
+    change: text().notNull().$type<VersionChange>(),
+    snapshot: jsonb().notNull().$type<FlagSnapshot>(),
+    publishedAt: timestamp('published_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({
+      name: 'flag_versions_pkey',
+      columns: [table.flagId, table.environmentId, table.version],
+    }),
+    foreignKey({
+      name: 'flag_versions_flag_environment_fkey',
+      columns: [table.flagId, table.environmentId],
+      foreignColumns: [flagEnvironments.flagId, flagEnvironments.environmentId],
+    }),
   ],
 );

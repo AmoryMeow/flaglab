@@ -136,6 +136,7 @@ export const flagSchema = z
         enabled: z.boolean(),
         killedAt: z.iso.datetime().nullable(),
         defaultOutcome: outcomeSchema,
+        version: z.int().meta({ description: 'The latest published version in this environment.' }),
       }),
     ),
   })

@@ -79,6 +79,7 @@ const toFlag = ({ flag, states }: FlagWithStates): Flag => ({
     enabled: state.enabled,
     killedAt: state.killedAt?.toISOString() ?? null,
     defaultOutcome: state.defaultOutcome,
+    version: state.version,
   })),
 });
 
