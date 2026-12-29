@@ -37,7 +37,7 @@
       "dependsOn": ["@flaglab/rules#build", "@flaglab/contracts#build"]
     },
     "//#test:root": {
-      "dependsOn": ["@flaglab/rules#build", "@flaglab/contracts#build"]
+      "dependsOn": ["@flaglab/rules#build", "@flaglab/contracts#build", "@flaglab/sdk-js#build"]
     },
     "//#typecheck:root": {
       "dependsOn": ["@flaglab/rules#build", "@flaglab/contracts#build"]
