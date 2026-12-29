@@ -107,7 +107,8 @@ function logged(): string {
 }
 
 beforeEach(() => {
-  fetchMock = vi.fn<typeof fetch>();
+  // Requests nothing queued an answer for, the stream among them, wait until they are aborted.
+  fetchMock = vi.fn<typeof fetch>(hangUntilAborted);
   vi.stubGlobal('fetch', fetchMock);
   warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
   error = vi.spyOn(console, 'error').mockImplementation(() => undefined);
@@ -133,12 +134,16 @@ describe('createClient', () => {
   it('requests the configuration with the key and nothing about the context', async () => {
     await readyClient();
 
-    expect(fetchMock).toHaveBeenCalledOnce();
-    const [url, init] = fetchMock.mock.calls[0] ?? [];
-    expect(url).toBe('https://flags.example.com/api/v1/sdk/config');
-    expect(init?.headers).toStrictEqual({ Authorization: `Bearer ${KEY}` });
-    expect(init?.method).toBeUndefined();
-    expect(init?.body).toBeUndefined();
+    expect(fetchMock.mock.calls.map(([url]) => url)).toStrictEqual([
+      'https://flags.example.com/api/v1/sdk/config',
+      'https://flags.example.com/api/v1/sdk/stream',
+    ]);
+    expect(fetchMock.mock.calls[0]?.[1]?.headers).toStrictEqual({ Authorization: `Bearer ${KEY}` });
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(init?.method).toBeUndefined();
+      expect(init?.body).toBeUndefined();
+      expect(JSON.stringify(init?.headers)).not.toContain('user-1');
+    }
   });
 
   it('returns the default with NO_CONFIGURATION until a configuration is applied', async () => {
@@ -232,7 +237,9 @@ describe('createClient', () => {
 
     expect(ready).toBe(true);
     expect(fetchMock.mock.calls[0]?.[1]?.signal?.aborted).toBe(true);
-    expect(warn).toHaveBeenCalledWith('Flaglab: the configuration request took longer than 10 s.');
+    expect(warn).toHaveBeenCalledWith(
+      'Flaglab: the configuration request took longer than 10 s; retrying.',
+    );
   });
 
   it.each([401, 403])(
@@ -244,7 +251,7 @@ describe('createClient', () => {
 
       expect(client.getDetails('theme', 'dark').reason).toBe('NO_CONFIGURATION');
       expect(error).toHaveBeenCalledWith(
-        `Flaglab: the server refused the key (${String(status)}); check that it is not revoked and that a server key is not used in a browser.`,
+        `Flaglab: the server refused the key (${String(status)}), so the client stopped updating; check that the key is not revoked and that a server key is not used in a browser.`,
       );
     },
   );
@@ -260,8 +267,8 @@ describe('createClient', () => {
     expect(failed.getDetails('theme', 'dark').reason).toBe('NO_CONFIGURATION');
     expect(unreachable.getDetails('theme', 'dark').reason).toBe('NO_CONFIGURATION');
     expect(warn.mock.calls).toStrictEqual([
-      ['Flaglab: the configuration request failed with status 500.'],
-      ['Flaglab: the configuration request failed.'],
+      ['Flaglab: the configuration request failed with status 500; retrying.'],
+      ['Flaglab: the configuration request failed; retrying.'],
     ]);
   });
 
@@ -348,7 +355,7 @@ describe('reads', () => {
     client.setContext({ country: 'DE' });
 
     expect(client.getDetails('new-checkout', false).reason).toBe('RULE_MATCH');
-    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('do not throw after a JavaScript caller cleared the context', async () => {

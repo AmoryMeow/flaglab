@@ -2,7 +2,9 @@ import { readFileSync } from 'node:fs';
 import { parseEnvelope } from '@flaglab/contracts/envelope';
 import { FORMAT_VERSION } from '@flaglab/rules';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { type Context, createClient, type FlagDetails, type FlagValue } from '#src/index.js';
+import { FlaglabClient } from '#src/client.js';
+import { FakeClock, FakeServer } from '#src/fake-environment.test-data.js';
+import type { Context, FlagDetails, FlagValue } from '#src/index.js';
 
 type Served = { readonly key: string; readonly value: FlagValue };
 type Expected = {
@@ -101,7 +103,6 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
@@ -116,12 +117,15 @@ describe('evaluation fixtures through the client', () => {
   });
 
   it.each(cases)('$name', async ({ configuration, flagKey, context, expected }) => {
-    vi.stubGlobal(
-      'fetch',
-      vi.fn<typeof fetch>().mockResolvedValue(Response.json(configurations.get(configuration))),
+    const clock = new FakeClock();
+    const server = new FakeServer(clock);
+    server.config = configurations.get(configuration);
+    const client = new FlaglabClient(
+      { key: 'flk_client_fixtures', baseUrl: 'https://flags.test' },
+      { transport: server.transport, clock, random: () => 0 },
     );
-    const client = createClient({ key: 'flk_client_fixtures', baseUrl: 'https://flags.test' });
     await client.ready();
+    client.close();
     // A default of the served type, so the case checks evaluation rather than TYPE_MISMATCH.
     const defaultValue = typeof expected.variant?.value === 'string' ? 'default' : false;
 

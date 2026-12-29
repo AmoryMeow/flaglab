@@ -5,7 +5,10 @@ export default mergeConfig(
   shared,
   defineConfig({
     test: {
-      coverage: { thresholds: { lines: 80, branches: 80 } },
+      coverage: {
+        exclude: ['src/**/*.test.{ts,tsx}', 'src/**/*.test-data.ts'],
+        thresholds: { lines: 80, branches: 80 },
+      },
     },
   }),
 );

@@ -20,11 +20,11 @@ describe('Configuration', () => {
     const configuration = new Configuration();
     const first = config(0);
 
-    expect(configuration.apply(first)).toBe(true);
-    expect(configuration.apply(config(0))).toBe(false);
+    expect(configuration.apply(first)).toBe('applied');
+    expect(configuration.apply(config(0))).toBe('current');
     expect(configuration.current).toStrictEqual(first);
-    expect(configuration.apply(config(1))).toBe(true);
-    expect(configuration.apply(config(0))).toBe(false);
+    expect(configuration.apply(config(1))).toBe('applied');
+    expect(configuration.apply(config(0))).toBe('current');
     expect(configuration.current?.formatVersion).toBe(1);
   });
 
@@ -33,7 +33,7 @@ describe('Configuration', () => {
     const understood = config(1);
     configuration.apply(understood);
 
-    expect(configuration.apply(config(2, 2))).toBe(false);
+    expect(configuration.apply(config(2, 2))).toBe('refused');
     expect(configuration.current).toStrictEqual(understood);
   });
 
@@ -62,7 +62,7 @@ describe('Configuration', () => {
   ])('does not apply a configuration %s', (_name, input) => {
     const configuration = new Configuration();
 
-    expect(configuration.apply(input)).toBe(false);
+    expect(configuration.apply(input)).toBe('refused');
     expect(configuration.current).toBeUndefined();
     expect(error).toHaveBeenCalledWith('Flaglab: ignored a configuration that is not valid.');
   });
