@@ -6,6 +6,7 @@ import { APP_OPTIONS, configureApp, createAdapter } from '#src/app.js';
 import { AppModule } from '#src/app.module.js';
 import { PG_POOL } from '#src/db/database.module.js';
 import { REDIS } from '#src/redis/redis.module.js';
+import { REDIS_SUBSCRIBER } from '#src/revisions/revision-subscriber.js';
 
 // Healthy stand-ins with only what the server calls, so unit tests open no connection.
 function fakePool(): EventEmitter {
@@ -20,7 +21,17 @@ function fakeRedis(): EventEmitter {
     status: 'ready',
     connect: () => Promise.resolve(),
     ping: () => Promise.resolve('PONG'),
+    publish: () => Promise.resolve(0),
     quit: () => Promise.resolve('OK'),
+    disconnect: () => undefined,
+  });
+}
+
+function fakeSubscriber(): EventEmitter {
+  return Object.assign(new EventEmitter(), {
+    connect: () => Promise.resolve(),
+    subscribe: () => Promise.resolve(1),
+    unsubscribe: () => Promise.resolve(0),
     disconnect: () => undefined,
   });
 }
@@ -36,6 +47,8 @@ export async function createTestApp(
     .useValue(fakePool())
     .overrideProvider(REDIS)
     .useValue(fakeRedis())
+    .overrideProvider(REDIS_SUBSCRIBER)
+    .useValue(fakeSubscriber())
     .compile();
   return configureApp(
     moduleRef.createNestApplication<NestExpressApplication>(createAdapter(), APP_OPTIONS),

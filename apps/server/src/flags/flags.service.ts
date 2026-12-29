@@ -38,6 +38,7 @@ import {
 import { ProblemException } from '#src/errors/problem.js';
 import { containsPattern } from '#src/flags/flag-list.js';
 import { flagEnvironmentIds, publish, raiseRevisions } from '#src/flags/publish.js';
+import { RevisionAnnouncer } from '#src/revisions/revision-announcer.js';
 
 export type FlagRow = typeof flags.$inferSelect;
 export type CreateFlagInput = z.output<typeof createFlagSchema>;
@@ -77,11 +78,14 @@ export type FlagListItem = { flag: FlagRow; states: Omit<FlagState, 'rules'>[] }
 
 @Injectable()
 export class FlagsService {
-  constructor(@Inject(DATABASE) private readonly db: Database) {}
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    private readonly revisions: RevisionAnnouncer,
+  ) {}
 
   async create(projectId: string, input: CreateFlagInput): Promise<FlagWithStates> {
     try {
-      await this.db.transaction(async (tx) => {
+      await this.revisions.transaction(async (tx) => {
         const [row] = await tx
           .insert(flags)
           .values({
@@ -604,7 +608,7 @@ export class FlagsService {
     options: { rejectArchived: boolean },
     apply: (tx: Transaction, flag: FlagRow) => Promise<void>,
   ): Promise<FlagWithStates | undefined> {
-    const found = await this.db.transaction(async (tx) => {
+    const found = await this.revisions.transaction(async (tx) => {
       const [flag] = await tx
         .select()
         .from(flags)
