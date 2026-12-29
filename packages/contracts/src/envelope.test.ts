@@ -15,6 +15,13 @@ describe('parseEnvelope', () => {
     });
   });
 
+  it('returns the revision of an SDK payload', () => {
+    expect(parseEnvelope({ formatVersion: 1, revision: 0, flags: {} })).toEqual({
+      kind: 'supported',
+      envelope: { formatVersion: 1, revision: 0, flags: {} },
+    });
+  });
+
   it('accepts a flag from a newer format version inside a supported envelope', () => {
     const newer = { minFormatVersion: FORMAT_VERSION + 1, anything: true };
     expect(parseEnvelope({ formatVersion: 1, flags: { a: newer } })).toMatchObject({
@@ -41,6 +48,11 @@ describe('parseEnvelope', () => {
       'a flag with minFormatVersion below 1',
       { formatVersion: 1, flags: { a: { minFormatVersion: 0 } } },
     ],
+    ['a revision below 0', { formatVersion: 1, revision: -1, flags: {} }],
+    ['a revision that is not an integer', { formatVersion: 1, revision: 1.5, flags: {} }],
+    ['a revision above the safe integers', { formatVersion: 1, revision: 2 ** 53, flags: {} }],
+    ['a revision that is not a number', { formatVersion: 1, revision: '3', flags: {} }],
+    ['a revision that is null', { formatVersion: 1, revision: null, flags: {} }],
   ])('reports %s as invalid', (_name, input) => {
     expect(parseEnvelope(input)).toEqual({ kind: 'invalid' });
   });
@@ -50,7 +62,8 @@ describe('the envelope type', () => {
   it('matches the environment configuration type in rules', () => {
     expectTypeOf<Envelope['formatVersion']>().toEqualTypeOf<EnvironmentConfig['formatVersion']>();
     expectTypeOf<Envelope['flags'][string]>().toEqualTypeOf<UnsupportedFlagConfig>();
-    expectTypeOf<keyof Envelope>().toEqualTypeOf<keyof EnvironmentConfig>();
+    // The SDK payload adds the revision to the configuration.
+    expectTypeOf<Exclude<keyof Envelope, 'revision'>>().toEqualTypeOf<keyof EnvironmentConfig>();
     // Every valid configuration is a valid envelope.
     expectTypeOf<EnvironmentConfig>().toExtend<Envelope>();
   });

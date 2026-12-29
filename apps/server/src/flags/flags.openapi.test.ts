@@ -208,3 +208,25 @@ describe('the flags API in the OpenAPI document', () => {
     }
   });
 });
+
+describe('the SDK configuration in the OpenAPI document', () => {
+  it('describes GET /api/v1/sdk/config with bearer authentication, its ETag, 304 and errors', () => {
+    const operation = doc.paths['/api/v1/sdk/config']?.get;
+    expect(operation?.security).toEqual([{ bearer: [] }]);
+    expect(doc.components?.securitySchemes?.['bearer']).toMatchObject({
+      type: 'http',
+      scheme: 'bearer',
+    });
+    expect(operation?.responses['200']).toMatchObject({
+      headers: { ETag: { schema: { type: 'string' } } },
+      content: { 'application/json': { schema: { $ref: '#/components/schemas/SdkConfig' } } },
+    });
+    expect(operation?.responses).toHaveProperty('304');
+    for (const status of ['401', '403']) {
+      expect(operation?.responses[status]).toMatchObject(problem);
+    }
+    expect(doc.components?.schemas?.['SdkConfig']).toMatchObject({
+      required: expect.arrayContaining(['formatVersion', 'revision', 'flags']),
+    });
+  });
+});

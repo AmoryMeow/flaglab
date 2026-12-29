@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { environmentConfigSchema, flagConfigSchema, FORMAT_VERSION } from '#src/index.js';
+import {
+  environmentConfigSchema,
+  flagConfigSchema,
+  FORMAT_VERSION,
+  sdkConfigSchema,
+} from '#src/index.js';
 
 import {
   config,
@@ -69,5 +74,22 @@ describe('invalid configurations are rejected', () => {
   it.each(rejected)('%s', (_name, value) => {
     const schema = isConfiguration(value) ? environmentConfigSchema : flagConfigSchema;
     expect(schema.safeParse(value).success).toBe(false);
+  });
+});
+
+describe('the SDK payload', () => {
+  const payload = { ...config({ 'new-checkout': validFlag }), revision: 4 };
+
+  it('is a configuration with the environment revision', () => {
+    expect(sdkConfigSchema.parse(payload)).toEqual(payload);
+    expect(sdkConfigSchema.safeParse({ ...payload, revision: 0, flags: {} }).success).toBe(true);
+  });
+
+  it.each([
+    ['without a revision', config({ 'new-checkout': validFlag })],
+    ['with a revision below 0', { ...payload, revision: -1 }],
+    ['with a flag under another key', { ...payload, flags: { other: validFlag } }],
+  ])('refuses a payload %s', (_label, input) => {
+    expect(sdkConfigSchema.safeParse(input).success).toBe(false);
   });
 });
