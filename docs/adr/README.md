@@ -15,3 +15,4 @@ Decisions that are hard to reverse — the data model, public APIs, the configur
 | [0005 Checking a flag's minFormatVersion](0005-min-format-version-check.md)                   | accepted |
 | [0006 API keys](0006-api-keys.md)                                                             | accepted |
 | [0007 The configuration served to client keys is public](0007-public-client-configuration.md) | accepted |
+| [0008 Real-time configuration delivery](0008-real-time-config-delivery.md)                    | accepted |

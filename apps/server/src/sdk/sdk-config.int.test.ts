@@ -195,3 +195,52 @@ describe('the SDK configuration', () => {
     expect(await response.json()).toMatchObject({ code: 'SERVER_KEY_IN_BROWSER' });
   });
 });
+
+describe('GET /api/v1/sdk/config from a browser on another origin', () => {
+  const origin = 'https://shop.example';
+
+  it('answers the preflight without a key', async () => {
+    const response = await fetch(`${base}/sdk/config`, {
+      method: 'OPTIONS',
+      headers: {
+        origin,
+        'access-control-request-method': 'GET',
+        'access-control-request-headers': 'authorization, if-none-match',
+      },
+    });
+    expect(response.status).toBe(204);
+    expect(response.headers.get('access-control-allow-origin')).toBe('*');
+    expect(response.headers.get('access-control-allow-headers')).toBe(
+      'Authorization, If-None-Match',
+    );
+  });
+
+  it('lets the browser read the ETag', async () => {
+    const response = await fetch(`${base}/sdk/config`, {
+      headers: { authorization: `Bearer ${key('client')}`, origin },
+    });
+    expect(response.status).toBe(200);
+    expect(response.headers.get('access-control-allow-origin')).toBe('*');
+    expect(response.headers.get('access-control-expose-headers')).toContain('ETag');
+    expect(response.headers.get('etag')).not.toBeNull();
+  });
+
+  it('lets the browser read a 401', async () => {
+    const response = await fetch(`${base}/sdk/config`, { headers: { origin } });
+    expect(response.status).toBe(401);
+    expect(response.headers.get('access-control-allow-origin')).toBe('*');
+  });
+
+  it('adds no CORS header to an admin endpoint', async () => {
+    const preflight = await fetch(`${base}/projects`, {
+      method: 'OPTIONS',
+      headers: { origin, 'access-control-request-method': 'GET' },
+    });
+    const response = await fetch(`${base}/projects`, { headers: { origin } });
+    for (const reply of [preflight, response]) {
+      expect(
+        [...reply.headers.keys()].filter((name) => name.startsWith('access-control-')),
+      ).toEqual([]);
+    }
+  });
+});

@@ -3,8 +3,7 @@ import type { Request, Response } from 'express';
 import { hashApiKey, isApiKeyFormat } from '#src/api-keys/api-key-secret.js';
 import { ApiKeysService } from '#src/api-keys/api-keys.service.js';
 import { ProblemException } from '#src/errors/problem.js';
-
-const SDK_PREFIX = '/api/v1/sdk/';
+import { SDK_PREFIX } from '#src/sdk/sdk-client.js';
 
 @Injectable()
 export class SdkAuthGuard implements CanActivate {

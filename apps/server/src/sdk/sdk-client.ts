@@ -1,6 +1,8 @@
 import { createParamDecorator, type ExecutionContext } from '@nestjs/common';
 import type * as express from 'express';
 
+export const SDK_PREFIX = '/api/v1/sdk/';
+
 /** Who sent an SDK request: taken from the stored API key, never from the request itself. */
 export type SdkClient = {
   projectId: string;
