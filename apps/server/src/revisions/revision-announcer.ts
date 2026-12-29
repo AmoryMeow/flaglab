@@ -4,7 +4,7 @@ import { PinoLogger } from 'nestjs-pino';
 import { DATABASE, type Database, type Transaction } from '#src/db/database.module.js';
 import { REDIS } from '#src/redis/redis.module.js';
 import { trackRaisedRevisions } from '#src/revisions/raised-revisions.js';
-import { revisionChannel } from '#src/revisions/revision-channel.js';
+import { REVOKED_KEYS_CHANNEL, revisionChannel } from '#src/revisions/revision-channel.js';
 
 @Injectable()
 export class RevisionAnnouncer {
@@ -31,6 +31,16 @@ export class RevisionAnnouncer {
       this.announce(environmentId, revision);
     }
     return result;
+  }
+
+  /**
+   * Announces a key revoked by a committed change, so every instance closes the key's streams.
+   * Not awaited, like a revision; instances recheck the keys of their streams.
+   */
+  announceRevokedKey(keyId: string): void {
+    this.redis.publish(REVOKED_KEYS_CHANNEL, keyId).catch((error: unknown) => {
+      this.logger.warn({ err: error, keyId }, 'Announcing a revoked key failed');
+    });
   }
 
   // Not awaited: ioredis holds commands while Redis is down, and a publish, the kill switch

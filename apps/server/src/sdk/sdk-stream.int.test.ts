@@ -223,6 +223,43 @@ describe('GET /api/v1/sdk/stream', () => {
   });
 });
 
+describe('revoking the key of a stream', () => {
+  const keys = '/projects/live/environments/production/api-keys';
+
+  async function newKey(): Promise<{ id: string; key: string }> {
+    const created = await send('POST', keys, { type: 'client', name: 'revoked soon' });
+    return createdApiKeySchema.parse(await created.json());
+  }
+
+  it.each([
+    ['revoking', (id: string) => `${keys}/${id}/revoke`],
+    ['rotating', (id: string) => `${keys}/${id}/rotate`],
+  ])(
+    'closes the stream on the other instance when %s it, and the key then answers 401',
+    async (_label, action) => {
+      const doomed = await newKey();
+      const client = await stream(sdk, { authorization: `Bearer ${doomed.key}` });
+      const kept = await stream();
+      await connected(client);
+      await connected(kept);
+
+      const started = performance.now();
+      await send('POST', action(doomed.id));
+      await client.ended;
+      expect(performance.now() - started).toBeLessThan(1000);
+
+      const again = await fetch(`${sdk}/sdk/stream`, {
+        headers: { authorization: `Bearer ${doomed.key}` },
+      });
+      expect(again.status).toBe(401);
+      await send('POST', '/projects/live/flags/banner/environments/production/enable');
+      await send('POST', '/projects/live/flags/banner/environments/production/disable');
+      expect(sdkConfigSchema.parse(await kept.nextConfig()).revision).toBeGreaterThan(0);
+      kept.close();
+    },
+  );
+});
+
 describe('an instance at its stream limit', () => {
   it('answers 503 with Retry-After, and ends its streams when it closes', async () => {
     vi.stubEnv('SDK_STREAM_LIMIT', '1');

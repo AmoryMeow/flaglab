@@ -2,6 +2,7 @@ import { Controller, type MessageEvent, Res, Sse, SseSignal } from '@nestjs/comm
 import { ApiBearerAuth, ApiOkResponse, ApiProduces } from '@nestjs/swagger';
 import type { Response } from 'express';
 import type { Observable } from 'rxjs';
+import { ProblemException } from '#src/errors/problem.js';
 import { ApiProblemResponse } from '#src/openapi/problem-response.js';
 import { ConfigStreams, StreamUnavailableException } from '#src/sdk/config-streams.js';
 import { CurrentSdkClient, type SdkClient } from '#src/sdk/sdk-client.js';
@@ -23,7 +24,10 @@ export class SdkStreamController {
       'ignore one whose `revision` is not newer than yours. A comment is sent every 15 seconds.',
     content: { 'text/event-stream': { schema: { type: 'string' } } },
   })
-  @ApiProblemResponse(401, 'The key is missing, unknown or revoked: INVALID_API_KEY')
+  @ApiProblemResponse(
+    401,
+    'The key is missing, unknown or revoked: INVALID_API_KEY. A stream ends when its key is revoked or rotated, and reconnecting then answers 401.',
+  )
   @ApiProblemResponse(403, 'A server key was sent by a browser: SERVER_KEY_IN_BROWSER')
   @ApiProblemResponse(
     503,
@@ -35,10 +39,13 @@ export class SdkStreamController {
     @Res({ passthrough: true }) response: Response,
   ): Promise<Observable<MessageEvent>> {
     try {
-      return await this.streams.open(client.environmentId, signal);
+      return await this.streams.open(client, signal);
     } catch (error) {
       if (error instanceof StreamUnavailableException) {
         response.setHeader('Retry-After', RETRY_AFTER);
+      } else if (error instanceof ProblemException && error.status === 401) {
+        // The key was revoked after the SDK guard checked it; RFC 6750 names the scheme.
+        response.setHeader('WWW-Authenticate', 'Bearer');
       }
       throw error;
     }

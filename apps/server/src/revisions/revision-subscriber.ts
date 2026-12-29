@@ -1,17 +1,20 @@
 import { Inject, Injectable, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
 import type { Redis } from 'ioredis';
 import { PinoLogger } from 'nestjs-pino';
-import { revisionChannel } from '#src/revisions/revision-channel.js';
+import { REVOKED_KEYS_CHANNEL, revisionChannel } from '#src/revisions/revision-channel.js';
 
 /** A Redis connection in subscriber mode: it can run no other command, so it is not `REDIS`. */
 export const REDIS_SUBSCRIBER = Symbol('REDIS_SUBSCRIBER');
 
 const SUBSCRIBE_TIMEOUT_MS = 5000;
 
-type Listener = { readonly hear: (revision: number) => void };
+type Listener = { readonly hear: (message: string) => void };
 type Subscription = { readonly listeners: Set<Listener>; readonly ready: Promise<unknown> };
 
-/** Shares one subscription per environment between everyone on this instance who listens to it. */
+/**
+ * Hears what other instances announce, raised revisions and revoked keys, and shares one
+ * subscription per channel between everyone on this instance who listens to it.
+ */
 @Injectable()
 export class RevisionSubscriber implements OnModuleInit, OnApplicationShutdown {
   private readonly subscriptions = new Map<string, Subscription>();
@@ -50,6 +53,33 @@ export class RevisionSubscriber implements OnModuleInit, OnApplicationShutdown {
     timeoutMs = SUBSCRIBE_TIMEOUT_MS,
   ): Promise<() => void> {
     const channel = revisionChannel(environmentId);
+    return this.listen(
+      channel,
+      (message) => {
+        // Checked as text, because Number('') is 0.
+        if (/^\d{1,15}$/.test(message)) {
+          hear(Number(message));
+        } else {
+          this.logger.warn({ channel }, 'Ignored an announcement that is not a revision');
+        }
+      },
+      timeoutMs,
+    );
+  }
+
+  /** Like `subscribe`, for the IDs of revoked API keys, of every environment. */
+  async onKeyRevoked(
+    hear: (keyId: string) => void,
+    timeoutMs = SUBSCRIBE_TIMEOUT_MS,
+  ): Promise<() => void> {
+    return this.listen(REVOKED_KEYS_CHANNEL, hear, timeoutMs);
+  }
+
+  private async listen(
+    channel: string,
+    hear: (message: string) => void,
+    timeoutMs: number,
+  ): Promise<() => void> {
     let subscription = this.subscriptions.get(channel);
     if (subscription === undefined) {
       subscription = { listeners: new Set(), ready: this.redis.subscribe(channel) };
@@ -105,13 +135,8 @@ export class RevisionSubscriber implements OnModuleInit, OnApplicationShutdown {
   }
 
   private deliver(channel: string, message: string): void {
-    // Checked as text, because Number('') is 0.
-    if (!/^\d{1,15}$/.test(message)) {
-      this.logger.warn({ channel }, 'Ignored an announcement that is not a revision');
-      return;
-    }
     for (const { hear } of this.subscriptions.get(channel)?.listeners ?? []) {
-      hear(Number(message));
+      hear(message);
     }
   }
 }

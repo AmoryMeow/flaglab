@@ -1,10 +1,11 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { apiKeyTypeSchema } from '@flaglab/contracts';
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { type ApiKeyType, generateApiKey } from '#src/api-keys/api-key-secret.js';
 import { DATABASE, type Database } from '#src/db/database.module.js';
 import { apiKeys, environments } from '#src/db/schema/index.js';
 import { ProblemException } from '#src/errors/problem.js';
+import { RevisionAnnouncer } from '#src/revisions/revision-announcer.js';
 import type { SdkClient } from '#src/sdk/sdk-client.js';
 
 export type ApiKeyRow = typeof apiKeys.$inferSelect;
@@ -16,7 +17,10 @@ export const API_KEY_LIMIT = 10;
 
 @Injectable()
 export class ApiKeysService {
-  constructor(@Inject(DATABASE) private readonly db: Database) {}
+  constructor(
+    @Inject(DATABASE) private readonly db: Database,
+    private readonly announcer: RevisionAnnouncer,
+  ) {}
 
   async create(
     environmentId: string,
@@ -70,6 +74,7 @@ export class ApiKeysService {
   async findActiveByHash(keyHash: Buffer): Promise<SdkClient | undefined> {
     const rows = await this.db
       .select({
+        keyId: apiKeys.id,
         projectId: environments.projectId,
         environmentId: apiKeys.environmentId,
         keyType: apiKeys.type,
@@ -96,10 +101,26 @@ export class ApiKeysService {
     if (revoked.length === 0 && (await this.find(environmentId, id)) === undefined) {
       throw new ProblemException(404, 'API_KEY_NOT_FOUND');
     }
+    if (revoked.length > 0) {
+      this.announcer.announceRevokedKey(id);
+    }
+  }
+
+  /** The keys among `ids` that are revoked or no longer exist. */
+  async inactiveAmong(ids: readonly string[]): Promise<Set<string>> {
+    if (ids.length === 0) {
+      return new Set();
+    }
+    const active = await this.db
+      .select({ id: apiKeys.id })
+      .from(apiKeys)
+      .where(and(inArray(apiKeys.id, [...ids]), isNull(apiKeys.revokedAt)));
+    const activeIds = new Set(active.map(({ id }) => id));
+    return new Set(ids.filter((id) => !activeIds.has(id)));
   }
 
   async rotate(environmentId: string, id: string): Promise<CreatedApiKey> {
-    return await this.db.transaction(async (tx) => {
+    const rotated = await this.db.transaction(async (tx) => {
       const [old] = await tx
         .update(apiKeys)
         .set({ revokedAt: sql`now()` })
@@ -135,5 +156,7 @@ export class ApiKeysService {
       }
       return { row, key };
     });
+    this.announcer.announceRevokedKey(id);
+    return rotated;
   }
 }

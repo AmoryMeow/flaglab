@@ -1,8 +1,11 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
+import { Redis } from 'ioredis';
+import { PinoLogger } from 'nestjs-pino';
 import { Pool } from 'pg';
 import { describe, expect, it } from 'vitest';
 import { ApiKeysService } from '#src/api-keys/api-keys.service.js';
 import { ProblemException } from '#src/errors/problem.js';
+import { RevisionAnnouncer } from '#src/revisions/revision-announcer.js';
 
 const ENVIRONMENT_ID = '00000000-0000-4000-8000-000000000002';
 const KEY_ID = '00000000-0000-4000-8000-000000000003';
@@ -46,7 +49,15 @@ function serviceAnswering({
   };
   const client = { query, release: () => undefined };
   const pool = Object.assign(new Pool(), { query, connect: () => Promise.resolve(client) });
-  return { service: new ApiKeysService(drizzle(pool)), statements };
+  const db = drizzle(pool);
+  const redis = Object.assign(new Redis({ lazyConnect: true }), {
+    publish: (channel: string, message: string) => {
+      statements.push(`publish ${channel} ${message}`);
+      return Promise.resolve(1);
+    },
+  });
+  const announcer = new RevisionAnnouncer(db, redis, new PinoLogger({}));
+  return { service: new ApiKeysService(db, announcer), statements };
 }
 
 const ran = (statements: string[], kind: string): boolean =>
@@ -81,15 +92,17 @@ describe('creating a key', () => {
 });
 
 describe('revoking a key', () => {
-  it('revokes a key that is not revoked without looking it up', async () => {
+  it('revokes a key that is not revoked without looking it up, then announces it', async () => {
     const { service, statements } = serviceAnswering({});
     await expect(service.revoke(ENVIRONMENT_ID, KEY_ID)).resolves.toBeUndefined();
     expect(ran(statements, 'select')).toBe(false);
+    expect(statements.at(-1)).toBe(`publish keys:revoked ${KEY_ID}`);
   });
 
-  it('succeeds again for a key revoked before', async () => {
-    const { service } = serviceAnswering({ updated: [] });
+  it('succeeds again for a key revoked before, and announces nothing', async () => {
+    const { service, statements } = serviceAnswering({ updated: [] });
     await expect(service.revoke(ENVIRONMENT_ID, KEY_ID)).resolves.toBeUndefined();
+    expect(ran(statements, 'publish')).toBe(false);
   });
 
   it('answers 404 API_KEY_NOT_FOUND for a key that does not exist', async () => {
@@ -108,12 +121,19 @@ describe('rotating a key', () => {
     expect(ran(statements, 'insert')).toBe(true);
   });
 
+  it('announces the revoked key once the transaction commits', async () => {
+    const { service, statements } = serviceAnswering({});
+    await service.rotate(ENVIRONMENT_ID, KEY_ID);
+    expect(statements.slice(-2)).toEqual(['commit', `publish keys:revoked ${KEY_ID}`]);
+  });
+
   it('answers 409 API_KEY_REVOKED for a revoked key and creates nothing', async () => {
     const { service, statements } = serviceAnswering({ updated: [] });
     await expect(service.rotate(ENVIRONMENT_ID, KEY_ID)).rejects.toEqual(
       new ProblemException(409, 'API_KEY_REVOKED'),
     );
     expect(ran(statements, 'insert')).toBe(false);
+    expect(ran(statements, 'publish')).toBe(false);
   });
 
   it('answers 404 API_KEY_NOT_FOUND for a key that does not exist', async () => {
@@ -129,13 +149,26 @@ describe('rotating a key', () => {
   });
 });
 
+describe('finding inactive keys', () => {
+  it('returns the keys that are revoked or missing, without a query for no keys', async () => {
+    const other = '00000000-0000-4000-8000-000000000004';
+    const { service, statements } = serviceAnswering({ existing: [[KEY_ID]] });
+    await expect(service.inactiveAmong([KEY_ID, other])).resolves.toEqual(new Set([other]));
+    expect(statements.at(-1)).toMatch(/"revoked_at" is null/);
+    statements.length = 0;
+    await expect(service.inactiveAmong([])).resolves.toEqual(new Set());
+    expect(statements).toEqual([]);
+  });
+});
+
 describe('finding the client of a key by its hash', () => {
   it('returns the project, environment and type of a key that is not revoked', async () => {
     const projectId = '00000000-0000-4000-8000-000000000001';
     const { service, statements } = serviceAnswering({
-      existing: [[projectId, ENVIRONMENT_ID, 'client']],
+      existing: [[KEY_ID, projectId, ENVIRONMENT_ID, 'client']],
     });
     await expect(service.findActiveByHash(Buffer.alloc(32))).resolves.toEqual({
+      keyId: KEY_ID,
       projectId,
       environmentId: ENVIRONMENT_ID,
       keyType: 'client',

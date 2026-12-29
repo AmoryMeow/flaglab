@@ -5,6 +5,8 @@ export const SDK_PREFIX = '/api/v1/sdk/';
 
 /** Who sent an SDK request: taken from the stored API key, never from the request itself. */
 export type SdkClient = {
+  /** The API key, so its streams can be closed when it is revoked. */
+  keyId: string;
   projectId: string;
   environmentId: string;
   // A string, not a union: key types are open (ADR 0006).
