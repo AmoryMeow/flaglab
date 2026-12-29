@@ -96,6 +96,25 @@ describe('RevisionSubscriber', () => {
     expect(resolved).toBe(true);
   });
 
+  it('rejects when Redis does not confirm the subscription in time, and releases it', async () => {
+    const { subscriber, subscribe, unsubscribe } = await withFakeRedis();
+    subscribe.mockReturnValueOnce(new Promise<number>(() => undefined));
+    await expect(subscriber.subscribe(E1, vi.fn<(revision: number) => void>(), 20)).rejects.toThrow(
+      'Redis did not confirm the subscription in time',
+    );
+    expect(unsubscribe).toHaveBeenCalledWith(`revisions:${E1}`);
+  });
+
+  it('tells listeners each time the connection is ready, until they stop', async () => {
+    const { subscriber, redis } = await withFakeRedis();
+    const ready = vi.fn<() => void>();
+    const stop = subscriber.onReady(ready);
+    redis.emit('ready');
+    stop();
+    redis.emit('ready');
+    expect(ready).toHaveBeenCalledTimes(1);
+  });
+
   it('rejects when Redis refuses the subscription, and tries again on the next one', async () => {
     const { subscriber, subscribe } = await withFakeRedis();
     subscribe.mockRejectedValueOnce(new Error("Stream isn't writeable"));

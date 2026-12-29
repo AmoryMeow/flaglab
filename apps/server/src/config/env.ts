@@ -17,6 +17,17 @@ const envSchema = z.object({
   LOG_LEVEL: z.preprocess(unsetIfEmpty, z.enum(LOG_LEVELS).default('info')),
   DATABASE_URL: z.preprocess(unsetIfEmpty, z.url({ protocol: /^postgres(ql)?$/, hostname: /./ })),
   REDIS_URL: z.preprocess(unsetIfEmpty, z.url({ protocol: /^rediss?$/, hostname: /./ })),
+  // Client keys are public, so this bounds what one instance holds open; above it a stream is
+  // refused with 503 (ADR 0008).
+  SDK_STREAM_LIMIT: z.preprocess(
+    unsetIfEmpty,
+    z
+      .string()
+      .regex(/^\d+$/, 'expected a whole number')
+      .transform(Number)
+      .pipe(z.number().min(1))
+      .default(10_000),
+  ),
 });
 
 export type Env = z.infer<typeof envSchema>;

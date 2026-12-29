@@ -229,4 +229,16 @@ describe('the SDK configuration in the OpenAPI document', () => {
       required: expect.arrayContaining(['formatVersion', 'revision', 'flags']),
     });
   });
+
+  it('describes GET /api/v1/sdk/stream as server-sent events with its errors', () => {
+    const operation = doc.paths['/api/v1/sdk/stream']?.get;
+    expect(operation?.security).toEqual([{ bearer: [] }]);
+    expect(operation?.responses['200']).toMatchObject({
+      description: expect.stringContaining('`config` event'),
+      content: { 'text/event-stream': { schema: { type: 'string' } } },
+    });
+    for (const status of ['401', '403', '503']) {
+      expect(operation?.responses[status]).toMatchObject(problem);
+    }
+  });
 });

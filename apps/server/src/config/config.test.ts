@@ -14,7 +14,12 @@ describe('configuration', () => {
     vi.stubEnv('PORT', '8080');
     vi.stubEnv('LOG_LEVEL', 'debug');
     const app = await createApp();
-    expect(app.get(CONFIG)).toEqual({ ...TEST_ENV, PORT: 8080, LOG_LEVEL: 'debug' });
+    expect(app.get(CONFIG)).toEqual({
+      ...TEST_ENV,
+      PORT: 8080,
+      LOG_LEVEL: 'debug',
+      SDK_STREAM_LIMIT: 10_000,
+    });
     await app.close();
   });
 
