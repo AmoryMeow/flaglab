@@ -98,6 +98,20 @@ describe('RevisionAnnouncer', () => {
     });
   });
 
+  it('logs a revoked key it could not announce', async () => {
+    const { announcer, logger } = announcerWith({
+      publish: () => Promise.reject(new Error('down')),
+    });
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    announcer.announceRevokedKey('k1');
+    await vi.waitFor(() => {
+      expect(warn).toHaveBeenCalledWith(
+        expect.objectContaining({ keyId: 'k1' }),
+        'Announcing a revoked key failed',
+      );
+    });
+  });
+
   it('refuses a revision raised outside a tracked transaction', async () => {
     const { db } = announcerWith();
     await expect(

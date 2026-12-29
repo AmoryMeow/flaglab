@@ -3,6 +3,8 @@ import type { MessageEvent } from '@nestjs/common';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Subscription } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, type MockInstance, vi } from 'vitest';
+import { generateApiKey } from '#src/api-keys/api-key-secret.js';
+import { ApiKeysService } from '#src/api-keys/api-keys.service.js';
 import { REDIS_SUBSCRIBER } from '#src/revisions/revision-subscriber.js';
 import {
   ConfigStreams,
@@ -10,12 +12,20 @@ import {
   READ_TIMEOUT_MS,
   RECHECK_MS,
 } from '#src/sdk/config-streams.js';
+import type { SdkClient } from '#src/sdk/sdk-client.js';
 import { type SdkConfig, SdkConfigService } from '#src/sdk/sdk-config.service.js';
 import { captureLogs } from '#src/testing/capture-logs.js';
 import { createTestApp } from '#src/testing/create-test-app.js';
 import { stubTestEnv } from '#src/testing/test-env.js';
 
 const E1 = '00000000-0000-4000-8000-00000000000a';
+const CLIENT: SdkClient = {
+  keyId: '00000000-0000-4000-8000-000000000003',
+  projectId: '00000000-0000-4000-8000-000000000001',
+  environmentId: E1,
+  keyType: 'client',
+};
+const OTHER_KEY: SdkClient = { ...CLIENT, keyId: '00000000-0000-4000-8000-000000000004' };
 
 type FakeSubscriber = EventEmitter & {
   subscribe: (channel: string) => Promise<number>;
@@ -28,6 +38,7 @@ let redis: FakeSubscriber;
 let streams: ConfigStreams;
 let revision: MockInstance<SdkConfigService['revision']>;
 let config: MockInstance<SdkConfigService['config']>;
+let inactive: MockInstance<ApiKeysService['inactiveAmong']>;
 const subscriptions: Subscription[] = [];
 
 const configAt = (at: number): SdkConfig => ({ formatVersion: 1, revision: at, flags: {} });
@@ -45,6 +56,7 @@ beforeEach(async () => {
   const configs = app.get(SdkConfigService);
   revision = vi.spyOn(configs, 'revision').mockResolvedValue(3);
   config = vi.spyOn(configs, 'config').mockResolvedValue(configAt(3));
+  inactive = vi.spyOn(app.get(ApiKeysService), 'inactiveAmong').mockResolvedValue(new Set());
 });
 
 afterEach(async () => {
@@ -60,7 +72,7 @@ afterEach(async () => {
 });
 
 // Opens a stream and collects its events; aborting the controller ends it, as Nest does.
-async function listen(): Promise<{
+async function listen(client: SdkClient = CLIENT): Promise<{
   events: MessageEvent[];
   abort: AbortController;
   done: () => boolean;
@@ -68,7 +80,7 @@ async function listen(): Promise<{
   const abort = new AbortController();
   const events: MessageEvent[] = [];
   let completed = false;
-  const observable = await streams.open(E1, abort.signal);
+  const observable = await streams.open(client, abort.signal);
   subscriptions.push(
     observable.subscribe({
       next: (event) => events.push(event),
@@ -167,22 +179,22 @@ describe('ConfigStreams', () => {
     const unsubscribe = vi.spyOn(redis, 'unsubscribe');
     const first = await listen();
     const second = await listen();
-    expect(subscribe).toHaveBeenCalledTimes(1);
+    expect(subscribe.mock.calls).toEqual([[`revisions:${E1}`], ['keys:revoked']]);
     first.abort.abort();
     expect(unsubscribe).not.toHaveBeenCalled();
     second.abort.abort();
     second.abort.abort();
-    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    expect(unsubscribe.mock.calls).toEqual([['keys:revoked'], [`revisions:${E1}`]]);
     await expect(listen()).resolves.toBeDefined();
-    expect(subscribe).toHaveBeenCalledTimes(2);
+    expect(subscribe).toHaveBeenCalledTimes(4);
   });
 
   it('releases a stream whose client left before it opened', async () => {
     const unsubscribe = vi.spyOn(redis, 'unsubscribe');
     const abort = new AbortController();
     abort.abort();
-    await streams.open(E1, abort.signal);
-    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    await streams.open(CLIENT, abort.signal);
+    expect(unsubscribe.mock.calls).toEqual([['keys:revoked'], [`revisions:${E1}`]]);
   });
 
   it('answers 503 when the subscription cannot be made, and logs why', async () => {
@@ -198,7 +210,7 @@ describe('ConfigStreams', () => {
     const unsubscribe = vi.spyOn(redis, 'unsubscribe');
     revision.mockRejectedValueOnce(new Error('connection lost'));
     await expect(listen()).rejects.toMatchObject({ status: 503 });
-    expect(unsubscribe).toHaveBeenCalledTimes(1);
+    expect(unsubscribe.mock.calls).toEqual([[`revisions:${E1}`]]);
   });
 
   it('rechecks every 30 seconds, also after a recheck that failed', async () => {
@@ -233,6 +245,78 @@ describe('ConfigStreams', () => {
     await vi.waitFor(() => {
       expect(configEvents(events).map(({ id }) => id)).toEqual(['5']);
     });
+  });
+
+  it('ends the streams of a key once its revocation is announced, and only those', async () => {
+    const revoked = await listen();
+    const other = await listen(OTHER_KEY);
+    redis.emit('message', 'keys:revoked', CLIENT.keyId);
+    expect(revoked.done()).toBe(true);
+    expect(other.done()).toBe(false);
+  });
+
+  it('answers 401 to a key revoked before the stream heard revocations, and releases it', async () => {
+    const unsubscribe = vi.spyOn(redis, 'unsubscribe');
+    inactive.mockResolvedValueOnce(new Set([CLIENT.keyId]));
+    await expect(listen()).rejects.toMatchObject({ status: 401, code: 'INVALID_API_KEY' });
+    expect(unsubscribe.mock.calls).toEqual([['keys:revoked'], [`revisions:${E1}`]]);
+    // Both slots of the limit are free: the refused stream gave its own back.
+    await expect(listen(OTHER_KEY)).resolves.toBeDefined();
+    await expect(listen(OTHER_KEY)).resolves.toBeDefined();
+  });
+
+  it('ends the streams of a key found revoked by the 30-second recheck', async () => {
+    const revoked = await listen();
+    const other = await listen(OTHER_KEY);
+    inactive.mockResolvedValueOnce(new Set([CLIENT.keyId]));
+    await vi.advanceTimersByTimeAsync(RECHECK_MS);
+    await vi.waitFor(() => {
+      expect(revoked.done()).toBe(true);
+    });
+    expect(inactive).toHaveBeenLastCalledWith([CLIENT.keyId, OTHER_KEY.keyId]);
+    expect(other.done()).toBe(false);
+  });
+
+  it('ends the streams of a key found revoked after the subscriber reconnects', async () => {
+    const { done } = await listen();
+    inactive.mockResolvedValueOnce(new Set([CLIENT.keyId]));
+    redis.emit('ready');
+    await vi.waitFor(() => {
+      expect(done()).toBe(true);
+    });
+  });
+
+  it('answers 503 when the key cannot be checked, and releases the stream', async () => {
+    const unsubscribe = vi.spyOn(redis, 'unsubscribe');
+    inactive.mockRejectedValueOnce(new Error('connection lost'));
+    await expect(listen()).rejects.toMatchObject({ status: 503 });
+    expect(unsubscribe.mock.calls).toEqual([['keys:revoked'], [`revisions:${E1}`]]);
+  });
+
+  it('keeps a stream when a key recheck fails, and ends it at the next one', async () => {
+    const { done } = await listen();
+    inactive.mockRejectedValueOnce(new Error('connection lost'));
+    await vi.advanceTimersByTimeAsync(RECHECK_MS);
+    expect(done()).toBe(false);
+    inactive.mockResolvedValueOnce(new Set([CLIENT.keyId]));
+    await vi.advanceTimersByTimeAsync(RECHECK_MS);
+    await vi.waitFor(() => {
+      expect(done()).toBe(true);
+    });
+  });
+
+  it('names the Bearer scheme when the key is revoked between the guard and the stream', async () => {
+    if (app === undefined) {
+      throw new Error('The app did not start');
+    }
+    vi.spyOn(app.get(ApiKeysService), 'findActiveByHash').mockResolvedValue(CLIENT);
+    inactive.mockResolvedValueOnce(new Set([CLIENT.keyId]));
+    await app.listen(0, '127.0.0.1');
+    const response = await fetch(`${await app.getUrl()}/api/v1/sdk/stream`, {
+      headers: { authorization: `Bearer ${generateApiKey('client').key}` },
+    });
+    expect(response.status).toBe(401);
+    expect(response.headers.get('www-authenticate')).toBe('Bearer');
   });
 
   it('ends a stream that opens while the application closes', async () => {

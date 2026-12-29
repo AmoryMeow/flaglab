@@ -102,12 +102,16 @@ afterAll(async () => {
 
 describe('SDK authentication', () => {
   it.each(['client', 'server'] as const)(
-    'attaches the project, environment and type of a %s key',
+    'attaches the key, project, environment and type of a %s key',
     async (type) => {
-      const { key } = await createKey(type);
+      const { id, key } = await createKey(type);
       const response = await sdkRequest(`Bearer ${key}`);
       expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({ ...(await idsOfProduction()), keyType: type });
+      expect(await response.json()).toEqual({
+        keyId: id,
+        ...(await idsOfProduction()),
+        keyType: type,
+      });
     },
   );
 

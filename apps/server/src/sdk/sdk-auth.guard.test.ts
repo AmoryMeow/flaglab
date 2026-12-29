@@ -19,6 +19,7 @@ import { SdkTestModule } from '#src/testing/sdk-test-routes.js';
 import { stubTestEnv } from '#src/testing/test-env.js';
 
 const CLIENT: SdkClient = {
+  keyId: '00000000-0000-4000-8000-000000000003',
   projectId: '00000000-0000-4000-8000-000000000001',
   environmentId: '00000000-0000-4000-8000-000000000002',
   keyType: 'client',
