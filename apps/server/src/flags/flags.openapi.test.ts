@@ -136,4 +136,36 @@ describe('the flags API in the OpenAPI document', () => {
       ],
     });
   });
+
+  it('describes saving the targeting, with its limits, response and errors', () => {
+    const operation =
+      doc.paths['/api/v1/projects/{key}/flags/{flag}/environments/{environment}/targeting']?.put;
+    expect(operation?.requestBody).toMatchObject({
+      content: {
+        'application/json': { schema: { $ref: '#/components/schemas/UpdateTargeting' } },
+      },
+    });
+    expect(operation?.responses['200']).toMatchObject(flag);
+    for (const status of ['400', '404', '409']) {
+      expect(operation?.responses[status]).toMatchObject(problem);
+    }
+    expect(doc.components?.schemas?.['UpdateTargeting']).toMatchObject({
+      additionalProperties: false,
+      required: ['baseVersion', 'rules', 'defaultOutcome'],
+      properties: { rules: { maxItems: 200 } },
+    });
+    expect(doc.components?.schemas?.['RuleRequest']).toMatchObject({
+      additionalProperties: false,
+      required: ['condition', 'outcome'],
+      properties: { condition: { maxItems: 20 } },
+    });
+  });
+
+  it('shows the rules of each environment in the flag', () => {
+    expect(doc.components?.schemas?.['Flag']).toMatchObject({
+      properties: {
+        environments: { items: { required: expect.arrayContaining(['rules', 'version']) } },
+      },
+    });
+  });
 });

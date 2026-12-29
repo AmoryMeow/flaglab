@@ -38,6 +38,11 @@ const ENVIRONMENT: EnvironmentRow = {
 };
 
 const OUTCOME = { kind: 'variant', variant: 'true' } as const;
+const RULE = {
+  id: 'r_1',
+  condition: [{ attribute: 'country', operator: 'equals', value: 'DE' }],
+  outcome: { kind: 'variant', variant: 'false' },
+} as const;
 
 const FOUND: FlagWithStates = {
   flag: {
@@ -59,13 +64,21 @@ const FOUND: FlagWithStates = {
     createdAt: new Date('2026-12-06T10:00:00Z'),
   },
   states: [
-    { environment: 'dev', enabled: true, killedAt: null, defaultOutcome: OUTCOME, version: 3 },
+    {
+      environment: 'dev',
+      enabled: true,
+      killedAt: null,
+      defaultOutcome: OUTCOME,
+      version: 3,
+      rules: [RULE],
+    },
     {
       environment: 'production',
       enabled: false,
       killedAt: new Date('2026-12-06T11:00:00Z'),
       defaultOutcome: OUTCOME,
       version: 4,
+      rules: [],
     },
   ],
 };
@@ -83,13 +96,21 @@ const SHOWN = {
   archivedAt: '2026-12-06T12:00:00.000Z',
   createdAt: '2026-12-06T10:00:00.000Z',
   environments: [
-    { key: 'dev', enabled: true, killedAt: null, defaultOutcome: OUTCOME, version: 3 },
+    {
+      key: 'dev',
+      enabled: true,
+      killedAt: null,
+      defaultOutcome: OUTCOME,
+      version: 3,
+      rules: [RULE],
+    },
     {
       key: 'production',
       enabled: false,
       killedAt: '2026-12-06T11:00:00.000Z',
       defaultOutcome: OUTCOME,
       version: 4,
+      rules: [],
     },
   ],
 };

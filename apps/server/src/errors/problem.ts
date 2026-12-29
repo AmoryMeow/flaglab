@@ -37,11 +37,15 @@ export type FieldError = z.infer<typeof fieldErrorSchema>;
 
 export type Problem = z.infer<typeof problemSchema>;
 
+/** Extension members of a problem, such as `currentVersion`; they never replace a standard one. */
+export type ProblemMembers = Record<string, string | number | boolean>;
+
 export class ProblemException extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
     readonly detail?: string,
+    readonly members: ProblemMembers = {},
   ) {
     super(detail ?? code);
   }
@@ -60,8 +64,10 @@ export function problemOf(
   code: string,
   requestId: string,
   extra: Pick<Problem, 'detail' | 'errors'> = {},
+  members: ProblemMembers = {},
 ): Problem {
   return {
+    ...members,
     type: 'about:blank',
     title: STATUS_CODES[status] ?? 'Error',
     status,

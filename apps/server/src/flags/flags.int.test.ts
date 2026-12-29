@@ -15,7 +15,7 @@ type Reply = { status: number; headers: Headers; body: unknown };
 type Flag = z.output<typeof flagSchema>;
 
 async function call(
-  method: 'GET' | 'POST' | 'PATCH',
+  method: 'GET' | 'POST' | 'PATCH' | 'PUT',
   path: string,
   body?: unknown,
 ): Promise<Reply> {
@@ -96,6 +96,7 @@ describe('the flags API', () => {
       killedAt: null,
       defaultOutcome: { kind: 'variant', variant: 'true' },
       version: 1,
+      rules: [],
     };
     expect(reply.body).toEqual({
       key: 'new-checkout',
@@ -872,6 +873,271 @@ describe('publishing', () => {
     ]);
     expect(await revisionsOf('concurrent')).toEqual(
       before.map(({ key, revision }) => ({ key, revision: Number(revision) + 20 })),
+    );
+  });
+});
+
+const targetingPath = (flag: string, environment = 'production', project = 'targeting'): string =>
+  `${flagsPath(project)}/${flag}/environments/${environment}/targeting`;
+
+const environmentOf = (flag: Flag, key = 'production') =>
+  flag.environments.find((environment) => environment.key === key);
+
+const saveDefault = (variant: string): Promise<Reply> =>
+  call('PUT', targetingPath('checkout-layout'), {
+    baseVersion: 3,
+    rules: [],
+    defaultOutcome: { kind: 'variant', variant },
+  });
+
+describe('saving the targeting of a flag', () => {
+  const germany = {
+    condition: [{ attribute: 'country', operator: 'in', value: ['DE', 'AT'] }],
+    outcome: { kind: 'variant', variant: 'steps' },
+  };
+  const pro = {
+    condition: [{ attribute: 'plan', operator: 'equals', value: 'pro' }],
+    outcome: { kind: 'variant', variant: 'one-page' },
+  };
+
+  it('publishes new rules with ids from the server, and keeps those ids when they are reordered', async () => {
+    expect((await call('POST', '/projects', { key: 'targeting', name: 'Targeting' })).status).toBe(
+      201,
+    );
+    await create(stringFlag, 'targeting');
+    const first = await call('PUT', targetingPath('checkout-layout'), {
+      baseVersion: 1,
+      rules: [germany, pro],
+      defaultOutcome: { kind: 'variant', variant: 'one-page' },
+    });
+    expect(first.status).toBe(200);
+    const saved = environmentOf(flagSchema.parse(first.body));
+    expect(saved).toMatchObject({
+      version: 2,
+      defaultOutcome: { kind: 'variant', variant: 'one-page' },
+      rules: [
+        { id: expect.stringMatching(/^r_/), ...germany },
+        { id: expect.stringMatching(/^r_/), ...pro },
+      ],
+    });
+    const [germanyId, proId] = saved?.rules.map(({ id }) => id) ?? [];
+    expect(germanyId).not.toBe(proId);
+
+    const reordered = await call('PUT', targetingPath('checkout-layout'), {
+      baseVersion: 2,
+      rules: [
+        { id: proId, ...pro },
+        { id: germanyId, ...germany },
+      ],
+      defaultOutcome: { kind: 'variant', variant: 'one-page' },
+    });
+    expect(environmentOf(flagSchema.parse(reordered.body))).toMatchObject({
+      version: 3,
+      rules: [{ id: proId }, { id: germanyId }],
+    });
+    expect(await historyOf('targeting', 'checkout-layout')).toEqual([
+      'dev:1:create',
+      'staging:1:create',
+      'production:1:create',
+      'production:2:targeting',
+      'production:3:targeting',
+    ]);
+    const [latest] = await select(
+      `SELECT v.snapshot FROM flag_versions v JOIN flags f ON f.id = v.flag_id
+       JOIN environments e ON e.id = v.environment_id
+       WHERE f.key = 'checkout-layout' AND e.key = 'production' AND v.version = 3
+         AND e.project_id = f.project_id
+         AND f.project_id = (SELECT id FROM projects WHERE key = 'targeting')`,
+    );
+    expect(latest?.snapshot).toMatchObject({
+      rules: [
+        { id: proId, ...pro },
+        { id: germanyId, ...germany },
+      ],
+      minFormatVersion: 1,
+    });
+  });
+
+  it('answers 200 and publishes nothing when the targeting stays as it is', async () => {
+    const before = environmentOf(
+      flagSchema.parse((await call('GET', `${flagsPath('targeting')}/checkout-layout`)).body),
+    );
+    const reply = await call('PUT', targetingPath('checkout-layout'), {
+      baseVersion: 3,
+      rules: before?.rules,
+      defaultOutcome: before?.defaultOutcome,
+    });
+    expect(reply.status).toBe(200);
+    expect(environmentOf(flagSchema.parse(reply.body))?.version).toBe(3);
+  });
+
+  it('answers 409 VERSION_CONFLICT with the current version for an older base', async () => {
+    const reply = await call('PUT', targetingPath('checkout-layout'), {
+      baseVersion: 2,
+      rules: [],
+      defaultOutcome: { kind: 'variant', variant: 'steps' },
+    });
+    expect(reply.status).toBe(409);
+    expect(reply.body).toMatchObject({ code: 'VERSION_CONFLICT', currentVersion: 3 });
+  });
+
+  it.each([
+    [
+      'an id the current version does not have',
+      { rules: [{ id: 'r_unknown', ...pro }] },
+      400,
+      'UNKNOWN_RULE',
+    ],
+    [
+      'a variant the flag does not have',
+      { rules: [{ ...pro, outcome: { kind: 'variant', variant: 'modal' } }] },
+      400,
+      'UNKNOWN_VARIANT',
+    ],
+    [
+      'an id sent twice',
+      {
+        rules: [
+          { id: 'r_1', ...pro },
+          { id: 'r_1', ...pro },
+        ],
+      },
+      400,
+      'VALIDATION_FAILED',
+    ],
+    [
+      'a value longer than 256 characters',
+      {
+        rules: [
+          {
+            ...pro,
+            condition: [{ attribute: 'plan', operator: 'equals', value: 'x'.repeat(257) }],
+          },
+        ],
+      },
+      400,
+      'VALIDATION_FAILED',
+    ],
+    [
+      'a U+0000 in a value, which PostgreSQL cannot store',
+      {
+        rules: [
+          { ...pro, condition: [{ attribute: 'plan', operator: 'equals', value: 'a\u0000b' }] },
+        ],
+      },
+      400,
+      'VALIDATION_FAILED',
+    ],
+  ])('answers %s with %i %s and publishes nothing', async (_label, input, status, code) => {
+    const reply = await call('PUT', targetingPath('checkout-layout'), {
+      baseVersion: 3,
+      defaultOutcome: { kind: 'variant', variant: 'steps' },
+      ...input,
+    });
+    expect(reply.status).toBe(status);
+    expect(reply.body).toMatchObject({ code });
+    expect((await historyOf('targeting', 'checkout-layout')).length).toBe(5);
+  });
+
+  it('answers 404 for an unknown environment and 409 FLAG_ARCHIVED for an archived flag', async () => {
+    const body = {
+      baseVersion: 1,
+      rules: [],
+      defaultOutcome: { kind: 'variant', variant: 'steps' },
+    };
+    const unknown = await call('PUT', targetingPath('checkout-layout', 'qa'), body);
+    expect(unknown.body).toMatchObject({ status: 404, code: 'ENVIRONMENT_NOT_FOUND' });
+    await create({ type: 'boolean', key: 'archived', name: 'Archived' }, 'targeting');
+    await call('POST', `${flagsPath('targeting')}/archived/archive`);
+    const archived = await call('PUT', targetingPath('archived'), {
+      ...body,
+      defaultOutcome: { kind: 'variant', variant: 'true' },
+    });
+    expect(archived.body).toMatchObject({ status: 409, code: 'FLAG_ARCHIVED' });
+  });
+
+  it('refuses to remove a variant a rule uses', async () => {
+    const variants = [
+      { key: 'one-page', value: 'One page' },
+      { key: 'steps', value: 'Steps' },
+      { key: 'modal', value: 'Modal' },
+    ];
+    await create(
+      {
+        type: 'string',
+        key: 'rule-variant',
+        name: 'Rule variant',
+        variants,
+        offVariant: 'one-page',
+        defaultOutcome: { kind: 'variant', variant: 'one-page' },
+      },
+      'targeting',
+    );
+    const saved = await call('PUT', targetingPath('rule-variant'), {
+      baseVersion: 1,
+      rules: [{ ...pro, outcome: { kind: 'variant', variant: 'modal' } }],
+      defaultOutcome: { kind: 'variant', variant: 'one-page' },
+    });
+    expect(saved.status).toBe(200);
+    const reply = await call('PATCH', `${flagsPath('targeting')}/rule-variant`, {
+      variants: variants.slice(0, 2),
+    });
+    expect(reply.status).toBe(409);
+    expect(reply.body).toMatchObject({
+      code: 'VARIANT_IN_USE',
+      detail: expect.stringMatching(/^Variant modal is used by rule r_.+ in production$/),
+    });
+  });
+
+  it('publishes one of two saves with the same base and answers 409 to the other', async () => {
+    const replies = await Promise.all([saveDefault('steps'), saveDefault('one-page')]);
+    expect(replies.map(({ status }) => status).toSorted((a, b) => a - b)).toEqual([200, 409]);
+    expect(replies.find(({ status }) => status === 409)?.body).toMatchObject({
+      currentVersion: 4,
+    });
+    expect((await historyOf('targeting', 'checkout-layout')).slice(-1)).toEqual([
+      'production:4:targeting',
+    ]);
+  });
+
+  it('never deadlocks when flags are created, killed and targeted at the same time', async () => {
+    const environmentKeys = ['dev', 'staging', 'production'];
+    const killedKeys = Array.from({ length: 8 }, (_, index) => `killed-${index}`);
+    const targeted = Array.from({ length: 8 }, (_, index) => `targeted-${index}`);
+    for (const key of [...killedKeys, ...targeted]) {
+      await create({ type: 'boolean', key, name: key }, 'targeting');
+    }
+    for (const key of killedKeys) {
+      for (const environment of environmentKeys) {
+        await call('POST', `${flagsPath('targeting')}/${key}/environments/${environment}/enable`);
+      }
+    }
+    const before = await revisionsOf('targeting');
+    const replies = await Promise.all([
+      ...killedKeys.map((key) =>
+        call('POST', `${flagsPath('targeting')}/${key}/kill`, { allEnvironments: true }),
+      ),
+      ...targeted.flatMap((key) =>
+        environmentKeys.map((environment) =>
+          call('PUT', targetingPath(key, environment), {
+            baseVersion: 1,
+            rules: [{ condition: [], outcome: { kind: 'variant', variant: 'false' } }],
+            defaultOutcome: { kind: 'variant', variant: 'true' },
+          }),
+        ),
+      ),
+      ...killedKeys.map((key) =>
+        call('POST', flagsPath('targeting'), { type: 'boolean', key: `${key}-new`, name: key }),
+      ),
+    ]);
+    expect(replies.map(({ status }) => status)).toEqual([
+      ...killedKeys.map(() => 200),
+      ...targeted.flatMap(() => environmentKeys.map(() => 200)),
+      ...killedKeys.map(() => 201),
+    ]);
+    // Per environment: 8 kills, 8 saves and 8 creations.
+    expect(await revisionsOf('targeting')).toEqual(
+      before.map(({ key, revision }) => ({ key, revision: Number(revision) + 8 + 8 + 8 })),
     );
   });
 });

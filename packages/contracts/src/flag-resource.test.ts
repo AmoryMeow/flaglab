@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  checkSchema,
   createFlagSchema,
   flagListSchema,
   flagSchema,
@@ -7,8 +8,13 @@ import {
   listFlagsQuerySchema,
   outcomeRequestSchema,
   outcomeSchema,
+  MAX_CHECK_VALUE_LENGTH,
+  MAX_CHECK_VALUES,
+  MAX_CHECKS_PER_RULE,
+  MAX_RULES,
   referencedVariants,
   updateFlagSchema,
+  updateTargetingSchema,
 } from '#src/index.js';
 
 const booleanFlag = { type: 'boolean', key: 'new-checkout', name: 'New checkout' };
@@ -217,6 +223,13 @@ describe('a flag in a response', () => {
         killedAt: null,
         defaultOutcome: { kind: 'variant', variant: 'true' },
         version: 1,
+        rules: [
+          {
+            id: 'r_1',
+            condition: [{ attribute: 'country', operator: 'in', value: ['DE', 'FR'] }],
+            outcome: { kind: 'variant', variant: 'false' },
+          },
+        ],
       },
     ],
   };
@@ -385,5 +398,127 @@ describe('the kill request', () => {
     ['an unknown field', { environments: ['production'], reason: 'incident' }],
   ])('rejects %s', (_label, body) => {
     expect(killFlagSchema.safeParse(body).success).toBe(false);
+  });
+});
+
+const issuesOf = (input: unknown) =>
+  updateTargetingSchema.safeParse(input).error?.issues.map(({ path, message }) => ({
+    path,
+    message,
+  }));
+
+const valuesOf = (count: number) => Array.from({ length: count }, (_, index) => `v${index}`);
+
+describe('the update targeting request', () => {
+  const check = { attribute: 'country', operator: 'in', value: ['DE'] };
+  const rule = { condition: [check], outcome: { kind: 'variant', variant: 'true' } };
+  const body = {
+    baseVersion: 3,
+    rules: [{ id: 'r_1', ...rule }, rule],
+    defaultOutcome: { kind: 'variant', variant: 'false' },
+  };
+  it('takes kept rules with their id and new rules without one', () => {
+    expect(updateTargetingSchema.parse(body)).toEqual(body);
+  });
+
+  it('takes no rules at all', () => {
+    expect(updateTargetingSchema.safeParse({ ...body, rules: [] }).success).toBe(true);
+  });
+
+  it('refuses an id sent twice and points at the second one', () => {
+    expect(
+      issuesOf({ ...body, rules: [{ id: 'r_1', ...rule }, rule, { id: 'r_1', ...rule }] }),
+    ).toEqual([{ path: ['rules', 2, 'id'], message: 'Rule id r_1 is used twice' }]);
+  });
+
+  it.each([
+    ['without a base version', { rules: body.rules, defaultOutcome: body.defaultOutcome }],
+    ['with base version 0', { ...body, baseVersion: 0 }],
+    ['with a field it does not know', { ...body, comment: 'x' }],
+    ['with a rule field it does not know', { ...body, rules: [{ ...rule, name: 'x' }] }],
+    [
+      'with a check field it does not know',
+      { ...body, rules: [{ ...rule, condition: [{ ...check, negate: true }] }] },
+    ],
+    [
+      'with a rollout salt',
+      {
+        ...body,
+        defaultOutcome: {
+          kind: 'rollout',
+          bucketingKey: 'userId',
+          salt: 'x',
+          splits: [{ variant: 'true', weight: 10000 }],
+        },
+      },
+    ],
+  ])('refuses a body %s', (_label, input) => {
+    expect(updateTargetingSchema.safeParse(input).success).toBe(false);
+  });
+
+  const withCheck = (value: unknown, operator = 'in') => ({
+    ...body,
+    rules: [{ ...rule, condition: [{ attribute: 'country', operator, value }] }],
+  });
+
+  it.each([
+    ['rules', { ...body, rules: Array.from({ length: MAX_RULES + 1 }, () => rule) }],
+    [
+      'checks in a rule',
+      {
+        ...body,
+        rules: [
+          { ...rule, condition: Array.from({ length: MAX_CHECKS_PER_RULE + 1 }, () => check) },
+        ],
+      },
+    ],
+    ['values in a check', withCheck(valuesOf(MAX_CHECK_VALUES + 1))],
+    ['characters in a list value', withCheck(['x'.repeat(MAX_CHECK_VALUE_LENGTH + 1)])],
+    ['characters in a value', withCheck('x'.repeat(MAX_CHECK_VALUE_LENGTH + 1), 'equals')],
+    ['characters in a has value', withCheck('x'.repeat(MAX_CHECK_VALUE_LENGTH + 1), 'has')],
+    ['characters in a prefix', withCheck('x'.repeat(MAX_CHECK_VALUE_LENGTH + 1), 'startsWith')],
+  ])('refuses one more than the limit of %s', (_label, input) => {
+    expect(updateTargetingSchema.safeParse(input).success).toBe(false);
+  });
+
+  // PostgreSQL cannot store them in jsonb.
+  it.each([
+    ['a U+0000 in a value', withCheck('a\u0000b', 'equals')],
+    ['an unpaired surrogate in a list value', withCheck(['\uD800'])],
+  ])('refuses %s', (_label, input) => {
+    expect(updateTargetingSchema.safeParse(input).success).toBe(false);
+  });
+
+  it.each([
+    ['rules', { ...body, rules: Array.from({ length: MAX_RULES }, () => rule) }],
+    [
+      'checks in a rule',
+      {
+        ...body,
+        rules: [{ ...rule, condition: Array.from({ length: MAX_CHECKS_PER_RULE }, () => check) }],
+      },
+    ],
+    ['values in a check', withCheck(valuesOf(MAX_CHECK_VALUES))],
+    ['characters in a value', withCheck('x'.repeat(MAX_CHECK_VALUE_LENGTH), 'equals')],
+  ])('takes exactly the limit of %s', (_label, input) => {
+    expect(updateTargetingSchema.safeParse(input).success).toBe(true);
+  });
+});
+
+describe('a check in the configuration', () => {
+  it('has no limits: they are server policy for requests (ADR 0001)', () => {
+    const value = Array.from({ length: MAX_CHECK_VALUES + 1 }, () =>
+      'x'.repeat(MAX_CHECK_VALUE_LENGTH + 1),
+    );
+    expect(checkSchema.safeParse({ attribute: 'country', operator: 'in', value }).success).toBe(
+      true,
+    );
+  });
+
+  it('drops a field it does not know, unlike a request', () => {
+    expect(checkSchema.parse({ attribute: 'country', operator: 'exists', negate: true })).toEqual({
+      attribute: 'country',
+      operator: 'exists',
+    });
   });
 });

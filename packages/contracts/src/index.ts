@@ -6,13 +6,20 @@ export {
   createApiKeySchema,
   createdApiKeySchema,
 } from '#src/api-key.js';
-export { checkSchema, conditionSchema } from '#src/check.js';
+export {
+  checkRequestSchema,
+  checkSchema,
+  conditionSchema,
+  MAX_CHECK_VALUE_LENGTH,
+  MAX_CHECK_VALUES,
+} from '#src/check.js';
 export { environmentConfigSchema, unsupportedFlagConfigSchema } from '#src/config.js';
 export {
   environmentStateSchema,
   flagConfigSchema,
   flagDefinitionSchema,
   referencedVariants,
+  ruleSchema,
 } from '#src/flag.js';
 export {
   BOOLEAN_FLAG_VARIANTS,
@@ -21,7 +28,10 @@ export {
   flagSchema,
   killFlagSchema,
   listFlagsQuerySchema,
+  MAX_CHECKS_PER_RULE,
+  MAX_RULES,
   updateFlagSchema,
+  updateTargetingSchema,
 } from '#src/flag-resource.js';
 export { FORMAT_VERSION } from '#src/format-version.js';
 export { attributeNameSchema, keySchema } from '#src/keys.js';
