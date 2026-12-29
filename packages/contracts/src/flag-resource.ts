@@ -1,5 +1,6 @@
 import { z } from 'zod';
-import { checkVariantList, checkVariants, type ReportIssue } from '#src/flag.js';
+import { checkRequestSchema } from '#src/check.js';
+import { checkVariantList, checkVariants, type ReportIssue, ruleSchema } from '#src/flag.js';
 import { keySchema } from '#src/keys.js';
 import { outcomeRequestSchema, outcomeSchema } from '#src/outcome.js';
 import { environmentKeySchema, nameSchema } from '#src/project.js';
@@ -137,6 +138,9 @@ export const flagSchema = z
         killedAt: z.iso.datetime().nullable(),
         defaultOutcome: outcomeSchema,
         version: z.int().meta({ description: 'The latest published version in this environment.' }),
+        rules: z
+          .array(ruleSchema)
+          .meta({ description: 'Evaluated in order; the first match wins.' }),
       }),
     ),
   })
@@ -196,4 +200,52 @@ export const killFlagSchema = z
     id: 'KillFlag',
     description:
       'Name either environments or allEnvironments. The flag is turned off where it is on, and the time of the kill is kept until it is turned on again.',
+  });
+
+// Server policy for saved rules (ADR 0001): the format itself has no limits.
+export const MAX_RULES = 200;
+export const MAX_CHECKS_PER_RULE = 20;
+
+const ruleRequestSchema = z
+  .strictObject({
+    id: z.exactOptional(
+      z
+        .string()
+        .min(1)
+        .max(64)
+        .meta({ description: 'The id of a rule the flag keeps. Left out for a new rule.' }),
+    ),
+    condition: z.array(checkRequestSchema).max(MAX_CHECKS_PER_RULE),
+    outcome: outcomeRequestSchema,
+  })
+  .meta({ id: 'RuleRequest' });
+
+export const updateTargetingSchema = z
+  .strictObject({
+    baseVersion: z
+      .int()
+      .min(1)
+      .meta({ description: 'The version the change is based on. It must be the current one.' }),
+    rules: z.array(ruleRequestSchema).max(MAX_RULES),
+    defaultOutcome: outcomeRequestSchema,
+  })
+  .superRefine((body, ctx) => {
+    const ids = new Set<string>();
+    for (const [index, rule] of body.rules.entries()) {
+      if (rule.id !== undefined) {
+        if (ids.has(rule.id)) {
+          ctx.addIssue({
+            code: 'custom',
+            path: ['rules', index, 'id'],
+            message: `Rule id ${rule.id} is used twice`,
+          });
+        }
+        ids.add(rule.id);
+      }
+    }
+  })
+  .meta({
+    id: 'UpdateTargeting',
+    description:
+      'Replaces the rules and the default outcome of the flag in one environment and publishes them as a new version. The server assigns ids to new rules.',
   });

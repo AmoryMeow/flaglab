@@ -49,6 +49,7 @@ export class ProblemFilter implements ExceptionFilter {
         exception.code,
         requestId,
         exception.detail === undefined ? {} : { detail: exception.detail },
+        exception.members,
       );
     }
 

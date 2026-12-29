@@ -1,4 +1,15 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Put,
+  Query,
+  Res,
+} from '@nestjs/common';
 import { ApiBody, ApiCreatedResponse, ApiOkResponse } from '@nestjs/swagger';
 import {
   createFlagSchema,
@@ -10,6 +21,7 @@ import {
   listFlagsQuerySchema,
   projectKeySchema,
   updateFlagSchema,
+  updateTargetingSchema,
 } from '@flaglab/contracts';
 import type { Response } from 'express';
 import { createZodDto } from 'nestjs-zod';
@@ -19,6 +31,7 @@ import { RequestValidationPipe } from '#src/errors/validation.js';
 import { decodeCursor, encodeCursor } from '#src/flags/flag-list.js';
 import {
   type CreateFlagInput,
+  type FlagListItem,
   type FlagWithStates,
   FlagsService,
   type KillFlagInput,
@@ -41,6 +54,7 @@ const KillFlagDto = Object.defineProperty(createZodDto(killFlagSchema), 'name', 
   value: 'KillFlagDto',
 });
 class UpdateFlagDto extends createZodDto(updateFlagSchema) {}
+class UpdateTargetingDto extends createZodDto(updateTargetingSchema) {}
 class FlagDto extends createZodDto(flagSchema) {}
 class ListFlagsQueryDto extends createZodDto(listFlagsQuerySchema) {}
 class FlagListDto extends createZodDto(flagListSchema) {}
@@ -48,7 +62,7 @@ class FlagListDto extends createZodDto(flagListSchema) {}
 type Flag = z.output<typeof flagSchema>;
 type FlagList = z.output<typeof flagListSchema>;
 
-const toListItem = ({ flag, states }: FlagWithStates): FlagList['items'][number] => ({
+const toListItem = ({ flag, states }: FlagListItem): FlagList['items'][number] => ({
   key: flag.key,
   name: flag.name,
   owner: flag.owner,
@@ -80,6 +94,7 @@ const toFlag = ({ flag, states }: FlagWithStates): Flag => ({
     killedAt: state.killedAt?.toISOString() ?? null,
     defaultOutcome: state.defaultOutcome,
     version: state.version,
+    rules: [...state.rules],
   })),
 });
 
@@ -233,6 +248,34 @@ export class FlagsController {
   ): Promise<Flag> {
     const project = await this.findProject(key);
     return this.changeFlag(flagKey, () => this.flags.kill(project.id, flagKey, body));
+  }
+
+  @Put(':flag/environments/:environment/targeting')
+  @ApiOkResponse({ type: FlagDto })
+  @ApiProblemResponse(
+    400,
+    'The request is invalid: VALIDATION_FAILED, UNKNOWN_RULE, UNKNOWN_VARIANT',
+  )
+  @ApiProblemResponse(
+    404,
+    'No such project, flag or environment: PROJECT_NOT_FOUND, FLAG_NOT_FOUND, ENVIRONMENT_NOT_FOUND',
+  )
+  @ApiProblemResponse(
+    409,
+    'The flag is archived, or baseVersion is not the current version (the member currentVersion has it): FLAG_ARCHIVED, VERSION_CONFLICT',
+  )
+  @ApiProblemResponse(413, 'The request body is over 100 KB: PAYLOAD_TOO_LARGE')
+  async setTargeting(
+    @Param('key') key: string,
+    @Param('flag') flagKey: string,
+    @Param('environment') environmentKey: string,
+    @Body() body: UpdateTargetingDto,
+  ): Promise<Flag> {
+    const project = await this.findProject(key);
+    const environment = await this.findEnvironment(project, environmentKey);
+    return this.changeFlag(flagKey, () =>
+      this.flags.setTargeting(project.id, flagKey, environment.id, body),
+    );
   }
 
   @Post(':flag/archive')

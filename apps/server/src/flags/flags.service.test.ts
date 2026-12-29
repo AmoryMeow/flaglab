@@ -2,7 +2,11 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import { DatabaseError, Pool } from 'pg';
 import { describe, expect, it } from 'vitest';
 import { ProblemException } from '#src/errors/problem.js';
-import { type CreateFlagInput, FlagsService } from '#src/flags/flags.service.js';
+import {
+  type CreateFlagInput,
+  FlagsService,
+  type UpdateTargetingInput,
+} from '#src/flags/flags.service.js';
 
 const PROJECT_ID = '00000000-0000-4000-8000-000000000001';
 const FLAG_ID = '00000000-0000-4000-8000-000000000005';
@@ -57,10 +61,10 @@ const FLAG_ROW = [
 ];
 
 // A state row in the order of the select in find(): environment key, enabled, killedAt, outcome,
-// version.
+// version, rules.
 const STATE_ROWS = [
-  ['dev', false, null, OUTCOME, 1],
-  ['production', false, null, OUTCOME, 1],
+  ['dev', false, null, OUTCOME, 1, []],
+  ['production', false, null, OUTCOME, 1, []],
 ];
 
 // The rows that UPDATE flag_environments ... RETURNING gives back when a publish raises the versions.
@@ -141,13 +145,21 @@ describe('creating a flag', () => {
     const created = await service.create(PROJECT_ID, BOOLEAN_INPUT);
     expect(created.flag).toMatchObject({ id: FLAG_ID, key: 'new-checkout' });
     expect(created.states).toEqual([
-      { environment: 'dev', enabled: false, killedAt: null, defaultOutcome: OUTCOME, version: 1 },
+      {
+        environment: 'dev',
+        enabled: false,
+        killedAt: null,
+        defaultOutcome: OUTCOME,
+        version: 1,
+        rules: [],
+      },
       {
         environment: 'production',
         enabled: false,
         killedAt: null,
         defaultOutcome: OUTCOME,
         version: 1,
+        rules: [],
       },
     ]);
     const states = insertInto(statements, 'flag_environments');
@@ -317,8 +329,8 @@ describe('updating a flag', () => {
     const { service, statements } = serviceAnswering({
       found: [STRING_ROW],
       outcomes: [
-        ['dev', { kind: 'variant', variant: 'b' }],
-        ['production', rollout],
+        ['dev', { kind: 'variant', variant: 'b' }, []],
+        ['production', rollout, []],
       ],
     });
     await expect(
@@ -329,10 +341,24 @@ describe('updating a flag', () => {
     expect(updated(statements)).toBeUndefined();
   });
 
+  it('refuses to remove a variant a rule uses', async () => {
+    const rule = { id: 'r_1', condition: [], outcome: { kind: 'variant', variant: 'c' } };
+    const { service, statements } = serviceAnswering({
+      found: [STRING_ROW],
+      outcomes: [['production', { kind: 'variant', variant: 'b' }, [rule]]],
+    });
+    await expect(
+      service.update(PROJECT_ID, 'layout', { variants: variantsWithout('c') }),
+    ).rejects.toEqual(
+      new ProblemException(409, 'VARIANT_IN_USE', 'Variant c is used by rule r_1 in production'),
+    );
+    expect(updated(statements)).toBeUndefined();
+  });
+
   it('removes the old off variant when the request names a new one', async () => {
     const { service, statements } = serviceAnswering({
       found: [STRING_ROW],
-      outcomes: [['production', { kind: 'variant', variant: 'b' }]],
+      outcomes: [['production', { kind: 'variant', variant: 'b' }, []]],
       published: statesWith({ kind: 'variant', variant: 'b' }),
     });
     await service.update(PROJECT_ID, 'layout', { variants: variantsWithout('a'), offVariant: 'c' });
@@ -541,6 +567,109 @@ describe('changing the state of a flag', () => {
     const { service, statements } = serviceAnswering({ found: [] });
     await expect(service.archive(PROJECT_ID, 'nope')).resolves.toBeUndefined();
     expect(writes(statements)).toEqual([]);
+  });
+});
+
+const savedTargeting = (statements: { text: string; values: unknown[] }[]) =>
+  statements.find(({ text }) =>
+    text.startsWith('update "flag_environments" set "default_outcome" = $1, "rules" = $2'),
+  );
+
+describe('saving the targeting of a flag', () => {
+  type RuleInput = UpdateTargetingInput['rules'][number];
+  const RULE: RuleInput & { id: string } = {
+    id: 'r_kept',
+    condition: [{ attribute: 'country', operator: 'equals', value: 'DE' }],
+    outcome: { kind: 'variant', variant: 'false' },
+  };
+  const NEW_RULE: RuleInput = {
+    condition: [{ attribute: 'plan', operator: 'in', value: ['pro'] }],
+    outcome: { kind: 'variant', variant: 'true' },
+  };
+  const environmentId = ENVIRONMENT_IDS[1] ?? '';
+  const save = (service: FlagsService, input: Partial<UpdateTargetingInput> = {}) =>
+    service.setTargeting(PROJECT_ID, 'new-checkout', environmentId, {
+      baseVersion: 3,
+      rules: [RULE, NEW_RULE],
+      defaultOutcome: OUTCOME,
+      ...input,
+    });
+  // The current state in the environment: version, rules, default outcome.
+  const current = [[3, [RULE], OUTCOME]];
+
+  it('keeps the ids of kept rules, gives new rules an id and publishes the environment', async () => {
+    const { service, statements } = serviceAnswering({ outcomes: current });
+    await save(service);
+    const rules: unknown = JSON.parse(String(savedTargeting(statements)?.values[1]));
+    expect(rules).toEqual([RULE, { ...NEW_RULE, id: expect.stringMatching(/^r_[\w-]{8}$/) }]);
+    expect(publishedIn(statements)).toEqual([environmentId]);
+    expect(publishedChange(statements)).toBe('targeting');
+    expect(revisionsRaised(statements)).toEqual([environmentId]);
+  });
+
+  it('locks the flag before it reads the current version', async () => {
+    const { service, statements } = serviceAnswering({ outcomes: current });
+    await save(service);
+    const lock = statements.findIndex(({ text }) => text.endsWith('for update'));
+    const read = statements.findIndex(({ text }) => text.startsWith('select "version"'));
+    expect(lock).toBeGreaterThanOrEqual(0);
+    expect(read).toBeGreaterThan(lock);
+  });
+
+  it.each<[string, Partial<UpdateTargetingInput>, ProblemException]>([
+    [
+      'a base version other than the current one',
+      { baseVersion: 2 },
+      new ProblemException(409, 'VERSION_CONFLICT', 'Version 2 is not the current version', {
+        currentVersion: 3,
+      }),
+    ],
+    [
+      'an id the current version does not have',
+      { rules: [{ ...RULE, id: 'r_gone' }] },
+      new ProblemException(400, 'UNKNOWN_RULE', 'Rule r_gone does not exist'),
+    ],
+    [
+      'a rule that names an undeclared variant',
+      { rules: [{ ...NEW_RULE, outcome: { kind: 'variant', variant: 'maybe' } }] },
+      new ProblemException(400, 'UNKNOWN_VARIANT', 'Variant maybe is not declared'),
+    ],
+    [
+      'a default outcome that names an undeclared variant',
+      {
+        defaultOutcome: {
+          kind: 'rollout',
+          bucketingKey: 'userId',
+          splits: [
+            { variant: 'true', weight: 9000 },
+            { variant: 'maybe', weight: 1000 },
+          ],
+        },
+      },
+      new ProblemException(400, 'UNKNOWN_VARIANT', 'Variant maybe is not declared'),
+    ],
+  ])('refuses %s and writes nothing', async (_label, input, problem) => {
+    const { service, statements } = serviceAnswering({ outcomes: current });
+    await expect(save(service, input)).rejects.toEqual(problem);
+    expect(writes(statements)).toEqual([]);
+  });
+
+  it('refuses an archived flag', async () => {
+    const { service } = serviceAnswering({ found: [ARCHIVED_ROW], outcomes: current });
+    await expect(save(service)).rejects.toEqual(new ProblemException(409, 'FLAG_ARCHIVED'));
+  });
+
+  it('publishes nothing when the rules and the default outcome stay as they are', async () => {
+    const { service, statements } = serviceAnswering({ outcomes: current });
+    await save(service, { rules: [RULE] });
+    expect(writes(statements)).toEqual([]);
+  });
+
+  it('publishes a new order of the same rules', async () => {
+    const second = { ...RULE, id: 'r_second' };
+    const { service, statements } = serviceAnswering({ outcomes: [[3, [RULE, second], OUTCOME]] });
+    await save(service, { rules: [second, RULE] });
+    expect(publishedChange(statements)).toBe('targeting');
   });
 });
 

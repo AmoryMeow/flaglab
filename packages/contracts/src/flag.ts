@@ -11,7 +11,7 @@ const variantSchema = <Value extends z.ZodType>(value: Value) =>
 const booleanVariantsSchema = z.array(variantSchema(z.boolean())).readonly();
 const stringVariantsSchema = z.array(variantSchema(z.string())).min(2).readonly();
 
-const ruleSchema = z
+export const ruleSchema = z
   .object({
     id: z.string().min(1),
     condition: conditionSchema,

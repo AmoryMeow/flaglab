@@ -7,7 +7,9 @@ import {
   type killFlagSchema,
   referencedVariants,
   type updateFlagSchema,
+  type updateTargetingSchema,
 } from '@flaglab/contracts';
+import type { Rule } from '@flaglab/rules';
 import { and, asc, eq, ilike, inArray, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm';
 import type { z } from 'zod';
 import { DATABASE, type Database, type Transaction } from '#src/db/database.module.js';
@@ -21,6 +23,7 @@ export type FlagRow = typeof flags.$inferSelect;
 export type CreateFlagInput = z.output<typeof createFlagSchema>;
 export type UpdateFlagInput = z.output<typeof updateFlagSchema>;
 export type KillFlagInput = z.output<typeof killFlagSchema>;
+export type UpdateTargetingInput = z.output<typeof updateTargetingSchema>;
 
 /** The state of a flag in one environment, with the environment's key. */
 export type FlagState = {
@@ -29,6 +32,7 @@ export type FlagState = {
   killedAt: Date | null;
   defaultOutcome: Outcome;
   version: number;
+  rules: readonly Rule[];
 };
 
 export type FlagWithStates = { flag: FlagRow; states: FlagState[] };
@@ -42,8 +46,10 @@ export type FlagListQuery = {
   after: string | undefined;
 };
 
-/** One page of flags; `more` says whether another page follows. */
-export type FlagPage = { page: FlagWithStates[]; more: boolean };
+/** One page of flags; `more` says whether another page follows. A list shows no rules. */
+export type FlagPage = { page: FlagListItem[]; more: boolean };
+
+export type FlagListItem = { flag: FlagRow; states: Omit<FlagState, 'rules'>[] };
 
 @Injectable()
 export class FlagsService {
@@ -136,7 +142,11 @@ export class FlagsService {
       }
 
       const outcomes = await tx
-        .select({ environment: environments.key, defaultOutcome: flagEnvironments.defaultOutcome })
+        .select({
+          environment: environments.key,
+          defaultOutcome: flagEnvironments.defaultOutcome,
+          rules: flagEnvironments.rules,
+        })
         .from(flagEnvironments)
         .innerJoin(environments, eq(environments.id, flagEnvironments.environmentId))
         .where(eq(flagEnvironments.flagId, flag.id));
@@ -149,6 +159,17 @@ export class FlagsService {
               'VARIANT_IN_USE',
               `Variant ${variant} is the default outcome in ${row.environment}`,
             );
+          }
+        }
+        for (const rule of row.rules) {
+          for (const variant of referencedVariants(rule.outcome)) {
+            if (!declared.has(variant)) {
+              throw new ProblemException(
+                409,
+                'VARIANT_IN_USE',
+                `Variant ${variant} is used by rule ${rule.id} in ${row.environment}`,
+              );
+            }
           }
         }
       }
@@ -248,6 +269,78 @@ export class FlagsService {
         killed.map(({ id }) => id),
         'kill',
       );
+    });
+  }
+
+  async setTargeting(
+    projectId: string,
+    key: string,
+    environmentId: string,
+    input: UpdateTargetingInput,
+  ): Promise<FlagWithStates | undefined> {
+    return this.change(projectId, key, { rejectArchived: true }, async (tx, flag) => {
+      const [state] = await tx
+        .select({
+          version: flagEnvironments.version,
+          rules: flagEnvironments.rules,
+          defaultOutcome: flagEnvironments.defaultOutcome,
+        })
+        .from(flagEnvironments)
+        .where(
+          and(
+            eq(flagEnvironments.flagId, flag.id),
+            eq(flagEnvironments.environmentId, environmentId),
+          ),
+        );
+      if (state === undefined) {
+        throw new Error('The flag has no state in the environment');
+      }
+      if (state.version !== input.baseVersion) {
+        throw new ProblemException(
+          409,
+          'VERSION_CONFLICT',
+          `Version ${String(input.baseVersion)} is not the current version`,
+          { currentVersion: state.version },
+        );
+      }
+
+      const kept = new Set(state.rules.map((rule) => rule.id));
+      const taken = new Set(kept);
+      const rules: Rule[] = input.rules.map((rule) => {
+        if (rule.id !== undefined && !kept.has(rule.id)) {
+          throw new ProblemException(400, 'UNKNOWN_RULE', `Rule ${rule.id} does not exist`);
+        }
+        const id = rule.id ?? newRuleId(taken);
+        taken.add(id);
+        return { id, condition: rule.condition, outcome: rule.outcome };
+      });
+
+      const declared = new Set(flag.variants.map((variant) => variant.key));
+      const outcomes = [input.defaultOutcome, ...rules.map((rule) => rule.outcome)];
+      for (const variant of outcomes.flatMap(referencedVariants)) {
+        if (!declared.has(variant)) {
+          throw new ProblemException(400, 'UNKNOWN_VARIANT', `Variant ${variant} is not declared`);
+        }
+      }
+
+      // Compared as stored: jsonb keeps -0 as 0.
+      if (
+        isDeepStrictEqual(JSON.parse(JSON.stringify(rules)), state.rules) &&
+        isDeepStrictEqual(input.defaultOutcome, state.defaultOutcome)
+      ) {
+        return;
+      }
+
+      await tx
+        .update(flagEnvironments)
+        .set({ rules, defaultOutcome: input.defaultOutcome })
+        .where(
+          and(
+            eq(flagEnvironments.flagId, flag.id),
+            eq(flagEnvironments.environmentId, environmentId),
+          ),
+        );
+      await publish(tx, flag.id, [environmentId], 'targeting');
     });
   }
 
@@ -357,6 +450,7 @@ export class FlagsService {
         killedAt: flagEnvironments.killedAt,
         defaultOutcome: flagEnvironments.defaultOutcome,
         version: flagEnvironments.version,
+        rules: flagEnvironments.rules,
       })
       .from(flagEnvironments)
       .innerJoin(environments, eq(environments.id, flagEnvironments.environmentId))
@@ -390,5 +484,15 @@ export class FlagsService {
       return undefined;
     }
     return this.find(projectId, key);
+  }
+}
+
+// Opaque to clients (ADR 0001); unique within the environment of the flag.
+function newRuleId(taken: ReadonlySet<string>): string {
+  for (;;) {
+    const id = `r_${randomBytes(6).toString('base64url')}`;
+    if (!taken.has(id)) {
+      return id;
+    }
   }
 }

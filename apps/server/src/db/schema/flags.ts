@@ -21,7 +21,8 @@ import { environments, projects } from './projects.js';
 export type FlagVariant = { key: string; value: string | boolean };
 export type Outcome = z.output<typeof outcomeSchema>;
 export type FlagSnapshot = z.output<typeof flagConfigSchema>;
-export type VersionChange = 'create' | 'enable' | 'disable' | 'kill' | 'variants' | 'unarchive';
+export type VersionChange =
+  'create' | 'enable' | 'disable' | 'kill' | 'variants' | 'unarchive' | 'targeting';
 
 export const flags = pgTable(
   'flags',

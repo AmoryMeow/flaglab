@@ -22,6 +22,25 @@ describe('fieldErrors', () => {
 });
 
 describe('problemOf', () => {
+  it('adds extension members, which never replace a standard member', () => {
+    expect(
+      problemOf(
+        409,
+        'VERSION_CONFLICT',
+        'r',
+        {},
+        { currentVersion: 4, code: 'OTHER', status: 200 },
+      ),
+    ).toEqual({
+      type: 'about:blank',
+      title: 'Conflict',
+      status: 409,
+      code: 'VERSION_CONFLICT',
+      requestId: 'r',
+      currentVersion: 4,
+    });
+  });
+
   it('takes the title from the status', () => {
     expect(problemOf(404, 'NOT_FOUND', 'r')).toEqual({
       type: 'about:blank',
