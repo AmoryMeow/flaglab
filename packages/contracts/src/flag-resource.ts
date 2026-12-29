@@ -249,3 +249,61 @@ export const updateTargetingSchema = z
     description:
       'Replaces the rules and the default outcome of the flag in one environment and publishes them as a new version. The server assigns ids to new rules.',
   });
+
+export const listVersionsQuerySchema = z.strictObject({
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  cursor: z.exactOptional(
+    z.string().max(200).meta({ description: 'The nextCursor of the previous page.' }),
+  ),
+});
+
+export const flagVersionListSchema = z
+  .object({
+    items: z.array(
+      z
+        .object({
+          version: z.int(),
+          publishedAt: z.iso.datetime(),
+          change: z.string().meta({
+            description: `create, enable, disable, kill, variants, unarchive, targeting, rollback or salt. ${OPEN_VALUE}`,
+          }),
+          restoredVersion: z
+            .int()
+            .nullable()
+            .meta({ description: 'The version a rollback restored; null for other changes.' }),
+          content: z
+            .object({
+              key: z.string(),
+              type: z.string().meta({ description: `boolean or string. ${OPEN_VALUE}` }),
+              variants: z.array(z.object({ key: z.string(), value: z.unknown() })),
+              offVariant: z.string(),
+              enabled: z.boolean(),
+              rules: z.array(ruleSchema),
+              defaultOutcome: outcomeSchema,
+              minFormatVersion: z.int(),
+            })
+            .meta({
+              description: 'The configuration SDKs received in this version, without the salt.',
+            }),
+        })
+        .meta({ id: 'FlagVersion' }),
+    ),
+    nextCursor: z.exactOptional(z.string().meta({ description: 'Absent on the last page.' })),
+  })
+  .meta({
+    id: 'FlagVersionList',
+    description: 'Versions of a flag in one environment, newest first.',
+  });
+
+export const rollbackSchema = z
+  .strictObject({
+    baseVersion: z
+      .int()
+      .min(1)
+      .meta({ description: 'The version the rollback is based on. It must be the current one.' }),
+  })
+  .meta({
+    id: 'Rollback',
+    description:
+      'Publishes the rules and the default outcome of an earlier version as a new version. The on/off state, the variants, the off variant and the salt stay as they are.',
+  });

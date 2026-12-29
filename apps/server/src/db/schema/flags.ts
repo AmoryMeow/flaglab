@@ -22,7 +22,15 @@ export type FlagVariant = { key: string; value: string | boolean };
 export type Outcome = z.output<typeof outcomeSchema>;
 export type FlagSnapshot = z.output<typeof flagConfigSchema>;
 export type VersionChange =
-  'create' | 'enable' | 'disable' | 'kill' | 'variants' | 'unarchive' | 'targeting';
+  | 'create'
+  | 'enable'
+  | 'disable'
+  | 'kill'
+  | 'variants'
+  | 'unarchive'
+  | 'targeting'
+  | 'rollback'
+  | 'salt';
 
 export const flags = pgTable(
   'flags',
@@ -96,6 +104,8 @@ export const flagVersions = pgTable(
     version: integer().notNull(),
     change: text().notNull().$type<VersionChange>(),
     snapshot: jsonb().notNull().$type<FlagSnapshot>(),
+    // The version a rollback restored the rules and the default outcome of.
+    restoredVersion: integer('restored_version'),
     publishedAt: timestamp('published_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -108,5 +118,9 @@ export const flagVersions = pgTable(
       columns: [table.flagId, table.environmentId],
       foreignColumns: [flagEnvironments.flagId, flagEnvironments.environmentId],
     }),
+    check(
+      'flag_versions_restored_version_check',
+      sql`(${table.change} = 'rollback') = (${table.restoredVersion} IS NOT NULL)`,
+    ),
   ],
 );

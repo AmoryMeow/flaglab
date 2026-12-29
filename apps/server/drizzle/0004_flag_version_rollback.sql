@@ -1,0 +1,2 @@
+ALTER TABLE "flag_versions" ADD COLUMN "restored_version" integer;--> statement-breakpoint
+ALTER TABLE "flag_versions" ADD CONSTRAINT "flag_versions_restored_version_check" CHECK (("flag_versions"."change" = 'rollback') = ("flag_versions"."restored_version" IS NOT NULL));

@@ -168,4 +168,43 @@ describe('the flags API in the OpenAPI document', () => {
       },
     });
   });
+
+  it('describes the history of an environment, with its query, response and errors', () => {
+    const operation =
+      doc.paths['/api/v1/projects/{key}/flags/{flag}/environments/{environment}/versions']?.get;
+    expect(
+      operation?.parameters?.map((parameter) => 'name' in parameter && parameter.name),
+    ).toEqual(expect.arrayContaining(['key', 'flag', 'environment', 'limit', 'cursor']));
+    expect(operation?.responses['200']).toMatchObject({
+      content: {
+        'application/json': { schema: { $ref: '#/components/schemas/FlagVersionList' } },
+      },
+    });
+    for (const status of ['400', '404']) {
+      expect(operation?.responses[status]).toMatchObject(problem);
+    }
+    expect(JSON.stringify(doc.components?.schemas?.['FlagVersionList'])).not.toContain('salt');
+  });
+
+  it('describes a rollback, with its request, response and errors', () => {
+    const operation =
+      doc.paths[
+        '/api/v1/projects/{key}/flags/{flag}/environments/{environment}/versions/{version}/rollback'
+      ]?.post;
+    expect(operation?.requestBody).toMatchObject({
+      content: { 'application/json': { schema: { $ref: '#/components/schemas/Rollback' } } },
+    });
+    expect(operation?.responses['200']).toMatchObject(flag);
+    for (const status of ['400', '404', '409']) {
+      expect(operation?.responses[status]).toMatchObject(problem);
+    }
+  });
+
+  it('describes reshuffling the salt as a POST answering 200 with the flag', () => {
+    const operation = doc.paths['/api/v1/projects/{key}/flags/{flag}/reshuffle-salt']?.post;
+    expect(operation?.responses['200']).toMatchObject(flag);
+    for (const status of ['404', '409']) {
+      expect(operation?.responses[status]).toMatchObject(problem);
+    }
+  });
 });

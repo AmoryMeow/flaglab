@@ -27,9 +27,12 @@ export {
   flagListSchema,
   flagSchema,
   killFlagSchema,
+  flagVersionListSchema,
   listFlagsQuerySchema,
+  listVersionsQuerySchema,
   MAX_CHECKS_PER_RULE,
   MAX_RULES,
+  rollbackSchema,
   updateFlagSchema,
   updateTargetingSchema,
 } from '#src/flag-resource.js';

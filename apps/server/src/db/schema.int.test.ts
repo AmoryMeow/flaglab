@@ -36,6 +36,7 @@ describe('the migrated schema', () => {
       { name: 'flag_environments_pkey', type: 'p' },
       { name: 'flag_versions_flag_environment_fkey', type: 'f' },
       { name: 'flag_versions_pkey', type: 'p' },
+      { name: 'flag_versions_restored_version_check', type: 'c' },
       { name: 'flags_pkey', type: 'p' },
       { name: 'flags_project_id_fkey', type: 'f' },
       { name: 'flags_project_id_key_unique', type: 'u' },

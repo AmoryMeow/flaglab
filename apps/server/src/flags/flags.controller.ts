@@ -16,10 +16,13 @@ import {
   environmentKeySchema,
   flagListSchema,
   flagSchema,
+  flagVersionListSchema,
   keySchema,
   killFlagSchema,
   listFlagsQuerySchema,
+  listVersionsQuerySchema,
   projectKeySchema,
+  rollbackSchema,
   updateFlagSchema,
   updateTargetingSchema,
 } from '@flaglab/contracts';
@@ -28,7 +31,13 @@ import { createZodDto } from 'nestjs-zod';
 import type { z } from 'zod';
 import { ProblemException } from '#src/errors/problem.js';
 import { RequestValidationPipe } from '#src/errors/validation.js';
-import { decodeCursor, encodeCursor } from '#src/flags/flag-list.js';
+import {
+  decodeCursor,
+  decodeVersionCursor,
+  encodeCursor,
+  encodeVersionCursor,
+  parseVersion,
+} from '#src/flags/flag-list.js';
 import {
   type CreateFlagInput,
   type FlagListItem,
@@ -58,9 +67,13 @@ class UpdateTargetingDto extends createZodDto(updateTargetingSchema) {}
 class FlagDto extends createZodDto(flagSchema) {}
 class ListFlagsQueryDto extends createZodDto(listFlagsQuerySchema) {}
 class FlagListDto extends createZodDto(flagListSchema) {}
+class ListVersionsQueryDto extends createZodDto(listVersionsQuerySchema) {}
+class FlagVersionListDto extends createZodDto(flagVersionListSchema) {}
+class RollbackDto extends createZodDto(rollbackSchema) {}
 
 type Flag = z.output<typeof flagSchema>;
 type FlagList = z.output<typeof flagListSchema>;
+type FlagVersionList = z.output<typeof flagVersionListSchema>;
 
 const toListItem = ({ flag, states }: FlagListItem): FlagList['items'][number] => ({
   key: flag.key,
@@ -276,6 +289,81 @@ export class FlagsController {
     return this.changeFlag(flagKey, () =>
       this.flags.setTargeting(project.id, flagKey, environment.id, body),
     );
+  }
+
+  @Get(':flag/environments/:environment/versions')
+  @ApiOkResponse({ type: FlagVersionListDto })
+  @ApiProblemResponse(400, 'The query is invalid: VALIDATION_FAILED, INVALID_CURSOR')
+  @ApiProblemResponse(
+    404,
+    'No such project, flag or environment: PROJECT_NOT_FOUND, FLAG_NOT_FOUND, ENVIRONMENT_NOT_FOUND',
+  )
+  async listVersions(
+    @Param('key') key: string,
+    @Param('flag') flagKey: string,
+    @Param('environment') environmentKey: string,
+    @Query() query: ListVersionsQueryDto,
+  ): Promise<FlagVersionList> {
+    const project = await this.findProject(key);
+    const environment = await this.findEnvironment(project, environmentKey);
+    const before = query.cursor === undefined ? undefined : decodeVersionCursor(query.cursor);
+    if (query.cursor !== undefined && before === undefined) {
+      throw new ProblemException(400, 'INVALID_CURSOR');
+    }
+    const found = keySchema.safeParse(flagKey).success
+      ? await this.flags.listVersions(project.id, flagKey, environment.id, {
+          limit: query.limit,
+          before,
+        })
+      : undefined;
+    if (found === undefined) {
+      throw new ProblemException(404, 'FLAG_NOT_FOUND');
+    }
+    const last = found.page.at(-1);
+    return {
+      items: found.page,
+      ...(found.more && last !== undefined
+        ? { nextCursor: encodeVersionCursor(last.version) }
+        : {}),
+    };
+  }
+
+  @Post(':flag/environments/:environment/versions/:version/rollback')
+  @HttpCode(200)
+  @ApiOkResponse({ type: FlagDto })
+  @ApiProblemResponse(400, 'The request is invalid: VALIDATION_FAILED')
+  @ApiProblemResponse(
+    404,
+    'No such project, flag, environment or version: PROJECT_NOT_FOUND, FLAG_NOT_FOUND, ENVIRONMENT_NOT_FOUND, VERSION_NOT_FOUND',
+  )
+  @ApiProblemResponse(
+    409,
+    'The flag is archived, baseVersion is not the current version (the member currentVersion has it), or the version uses a variant the flag no longer has: FLAG_ARCHIVED, VERSION_CONFLICT, VARIANT_REMOVED',
+  )
+  async rollback(
+    @Param('key') key: string,
+    @Param('flag') flagKey: string,
+    @Param('environment') environmentKey: string,
+    @Param('version') versionText: string,
+    @Body() body: RollbackDto,
+  ): Promise<Flag> {
+    const project = await this.findProject(key);
+    const environment = await this.findEnvironment(project, environmentKey);
+    // No version is 0, so the service answers it like any unknown version, after its other checks.
+    const version = parseVersion(versionText) ?? 0;
+    return this.changeFlag(flagKey, () =>
+      this.flags.rollback(project.id, flagKey, environment.id, version, body.baseVersion),
+    );
+  }
+
+  @Post(':flag/reshuffle-salt')
+  @HttpCode(200)
+  @ApiOkResponse({ type: FlagDto })
+  @ApiProblemResponse(404, 'No such project or flag: PROJECT_NOT_FOUND, FLAG_NOT_FOUND')
+  @ApiProblemResponse(409, 'The flag is archived: FLAG_ARCHIVED')
+  async reshuffleSalt(@Param('key') key: string, @Param('flag') flagKey: string): Promise<Flag> {
+    const project = await this.findProject(key);
+    return this.changeFlag(flagKey, () => this.flags.reshuffleSalt(project.id, flagKey));
   }
 
   @Post(':flag/archive')

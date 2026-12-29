@@ -78,6 +78,7 @@ type Answers = {
   pageStates?: unknown[];
   changed?: string[];
   published?: unknown[];
+  versions?: unknown[];
   failure?: Error;
 };
 
@@ -97,6 +98,7 @@ function serviceAnswering({
   pageStates = [],
   changed = [],
   published = statesWith(OUTCOME),
+  versions = [],
   failure,
 }: Answers): {
   service: FlagsService;
@@ -112,23 +114,25 @@ function serviceAnswering({
     }
     const rows = text.startsWith('insert into "flags"')
       ? inserted
-      : text.startsWith('update "flag_environments" set "version"')
-        ? published
-        : text.startsWith('update "flag_environments" set "enabled"')
-          ? changed.map((id) => [id])
-          : text.startsWith('select "environment_id" from "flag_environments"')
-            ? ENVIRONMENT_IDS.map((id) => [id])
-            : text.includes('from "environments"')
-              ? ENVIRONMENT_IDS.map((id, index) => [id, ENVIRONMENT_KEYS[index]])
-              : text.includes('from "flag_environments"')
-                ? text.includes(' in (')
-                  ? pageStates
-                  : text.includes('"enabled"')
-                    ? STATE_ROWS
-                    : outcomes
-                : text.includes('from "flags"')
-                  ? found
-                  : [];
+      : text.includes('from "flag_versions"')
+        ? versions
+        : text.startsWith('update "flag_environments" set "version"')
+          ? published
+          : text.startsWith('update "flag_environments" set "enabled"')
+            ? changed.map((id) => [id])
+            : text.startsWith('select "environment_id" from "flag_environments"')
+              ? ENVIRONMENT_IDS.map((id) => [id])
+              : text.includes('from "environments"')
+                ? ENVIRONMENT_IDS.map((id, index) => [id, ENVIRONMENT_KEYS[index]])
+                : text.includes('from "flag_environments"')
+                  ? text.includes(' in (')
+                    ? pageStates
+                    : text.includes('"enabled"')
+                      ? STATE_ROWS
+                      : outcomes
+                  : text.includes('from "flags"')
+                    ? found
+                    : [];
     return Promise.resolve({ rows, fields: [] });
   };
   const client = { query, release: () => undefined };
@@ -670,6 +674,167 @@ describe('saving the targeting of a flag', () => {
     const { service, statements } = serviceAnswering({ outcomes: [[3, [RULE, second], OUTCOME]] });
     await save(service, { rules: [second, RULE] });
     expect(publishedChange(statements)).toBe('targeting');
+  });
+});
+
+describe('rolling back a flag', () => {
+  const OLD_RULE = {
+    id: 'r_old',
+    condition: [{ attribute: 'country', operator: 'equals', value: 'DE' }],
+    outcome: { kind: 'variant', variant: 'false' },
+  };
+  const snapshotWith = (outcome: unknown) => ({
+    key: 'new-checkout',
+    type: 'boolean',
+    variants: [
+      { key: 'true', value: true },
+      { key: 'false', value: false },
+    ],
+    offVariant: 'false',
+    salt: 'old-salt',
+    enabled: false,
+    rules: [{ ...OLD_RULE, outcome }],
+    defaultOutcome: OUTCOME,
+    minFormatVersion: 1,
+  });
+  const environmentId = ENVIRONMENT_IDS[1] ?? '';
+  // The current state: version 5, no rules, the default outcome.
+  const current = [[5, [], OUTCOME]];
+  const rollback = (service: FlagsService, version = 2, baseVersion = 5) =>
+    service.rollback(PROJECT_ID, 'new-checkout', environmentId, version, baseVersion);
+
+  it('restores the rules and the default outcome and records the restored version', async () => {
+    const { service, statements } = serviceAnswering({
+      outcomes: current,
+      versions: [[snapshotWith(OLD_RULE.outcome)]],
+    });
+    await rollback(service);
+    const saved = savedTargeting(statements);
+    expect(JSON.parse(String(saved?.values[1]))).toEqual([OLD_RULE]);
+    expect(publishedIn(statements)).toEqual([environmentId]);
+    expect(publishedChange(statements)).toBe('rollback');
+    // flag_id, environment_id, version, change, snapshot, restored_version
+    expect(insertInto(statements, 'flag_versions')?.values[5]).toBe(2);
+  });
+
+  it.each<[string, Answers, number, ProblemException]>([
+    [
+      'a stale base version',
+      { versions: [[snapshotWith(OLD_RULE.outcome)]] },
+      4,
+      new ProblemException(409, 'VERSION_CONFLICT', 'Version 4 is not the current version', {
+        currentVersion: 5,
+      }),
+    ],
+    ['an unknown version', { versions: [] }, 5, new ProblemException(404, 'VERSION_NOT_FOUND')],
+    [
+      'a version whose default outcome is a variant the flag no longer has',
+      {
+        versions: [
+          [
+            {
+              ...snapshotWith(OLD_RULE.outcome),
+              defaultOutcome: { kind: 'variant', variant: 'gone' },
+            },
+          ],
+        ],
+      },
+      5,
+      new ProblemException(
+        409,
+        'VARIANT_REMOVED',
+        'Version 2 uses variant gone, which the flag no longer has',
+      ),
+    ],
+    [
+      'a version that uses a variant the flag no longer has',
+      { versions: [[snapshotWith({ kind: 'variant', variant: 'gone' })]] },
+      5,
+      new ProblemException(
+        409,
+        'VARIANT_REMOVED',
+        'Version 2 uses variant gone, which the flag no longer has',
+      ),
+    ],
+  ])('refuses %s and writes nothing', async (_label, answers, baseVersion, problem) => {
+    const { service, statements } = serviceAnswering({ outcomes: current, ...answers });
+    await expect(rollback(service, 2, baseVersion)).rejects.toEqual(problem);
+    expect(writes(statements)).toEqual([]);
+  });
+
+  it('publishes nothing when the version has the current rules and default outcome', async () => {
+    const { service, statements } = serviceAnswering({
+      outcomes: [[5, [OLD_RULE], OUTCOME]],
+      versions: [[snapshotWith(OLD_RULE.outcome)]],
+    });
+    await rollback(service);
+    expect(writes(statements)).toEqual([]);
+  });
+});
+
+describe('reshuffling the salt of a flag', () => {
+  it('stores a new random salt and publishes it in every environment', async () => {
+    const { service, statements } = serviceAnswering({});
+    await service.reshuffleSalt(PROJECT_ID, 'new-checkout');
+    expect(writes(statements)[0]).toEqual({
+      text: expect.stringMatching(/^update "flags" set "salt" = \$1 where/),
+      values: [expect.stringMatching(/^[\w-]{22}$/), FLAG_ID],
+    });
+    expect(publishedIn(statements)).toEqual(ENVIRONMENT_IDS);
+    expect(publishedChange(statements)).toBe('salt');
+  });
+
+  it('refuses an archived flag', async () => {
+    const { service } = serviceAnswering({ found: [ARCHIVED_ROW] });
+    await expect(service.reshuffleSalt(PROJECT_ID, 'new-checkout')).rejects.toEqual(
+      new ProblemException(409, 'FLAG_ARCHIVED'),
+    );
+  });
+});
+
+const versionRow = (version: number): unknown[] => [
+  FLAG_ID,
+  ENVIRONMENT_IDS[0],
+  version,
+  'targeting',
+  { key: 'new-checkout', salt: 'secret', variants: [], rules: [] },
+  null,
+  '2026-12-06 10:00:00+00',
+];
+
+describe('listing the versions of a flag', () => {
+  it('reads one more version than the limit, newest first, and leaves out the salt', async () => {
+    const { service, statements } = serviceAnswering({
+      versions: [versionRow(5), versionRow(4), versionRow(3)],
+    });
+    const found = await service.listVersions(PROJECT_ID, 'new-checkout', ENVIRONMENT_IDS[0] ?? '', {
+      limit: 2,
+      before: 6,
+    });
+    const read = statements.find(({ text }) => text.includes('from "flag_versions"'));
+    expect(read?.text).toMatch(
+      /"version" < \$3\) order by "flag_versions"\."version" desc limit \$4$/,
+    );
+    expect(read?.values).toEqual([FLAG_ID, ENVIRONMENT_IDS[0], 6, 3]);
+    expect(found?.more).toBe(true);
+    expect(found?.page.map(({ version }) => version)).toEqual([5, 4]);
+    expect(found?.page[0]).toEqual({
+      version: 5,
+      publishedAt: '2026-12-06T10:00:00.000Z',
+      change: 'targeting',
+      restoredVersion: null,
+      content: { key: 'new-checkout', variants: [], rules: [] },
+    });
+  });
+
+  it('returns undefined when the project has no such flag', async () => {
+    const { service } = serviceAnswering({ found: [] });
+    await expect(
+      service.listVersions(PROJECT_ID, 'nope', ENVIRONMENT_IDS[0] ?? '', {
+        limit: 50,
+        before: undefined,
+      }),
+    ).resolves.toBeUndefined();
   });
 });
 

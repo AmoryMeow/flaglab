@@ -1,4 +1,9 @@
-import { flagConfigSchema, flagListSchema, flagSchema } from '@flaglab/contracts';
+import {
+  flagConfigSchema,
+  flagListSchema,
+  flagSchema,
+  flagVersionListSchema,
+} from '@flaglab/contracts';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -1139,5 +1144,199 @@ describe('saving the targeting of a flag', () => {
     expect(await revisionsOf('targeting')).toEqual(
       before.map(({ key, revision }) => ({ key, revision: Number(revision) + 8 + 8 + 8 })),
     );
+  });
+});
+
+const historyPath = (flag: string, environment = 'production'): string =>
+  `${flagsPath('history')}/${flag}/environments/${environment}/versions`;
+
+const currentSalts = async (): Promise<unknown[]> =>
+  (
+    await select(
+      `SELECT DISTINCT v.snapshot->>'salt' AS salt FROM flag_versions v
+       JOIN flags f ON f.id = v.flag_id
+       WHERE f.key = 'layout'
+         AND f.project_id = (SELECT id FROM projects WHERE key = 'history')
+         AND v.version = (SELECT version FROM flag_environments s
+                          WHERE s.flag_id = v.flag_id AND s.environment_id = v.environment_id)`,
+    )
+  ).map(({ salt }) => salt);
+
+describe('the history of a flag', () => {
+  const rollbackPath = (flag: string, version: number | string, environment = 'production') =>
+    `${historyPath(flag, environment)}/${String(version)}/rollback`;
+  const variants = [
+    { key: 'one-page', value: 'One page' },
+    { key: 'steps', value: 'Steps' },
+    { key: 'modal', value: 'Modal' },
+  ];
+  const toModal = {
+    condition: [{ attribute: 'plan', operator: 'equals', value: 'pro' }],
+    outcome: { kind: 'variant', variant: 'modal' },
+  };
+  const versionsOf = async (flag: string, search = '') =>
+    flagVersionListSchema.parse((await call('GET', `${historyPath(flag)}${search}`)).body);
+
+  it('lists the versions of an environment newest first, with their content and no salt', async () => {
+    expect((await call('POST', '/projects', { key: 'history', name: 'History' })).status).toBe(201);
+    // A second flag, so a query that forgets the flag finds versions it must not.
+    await create({ type: 'boolean', key: 'other', name: 'Other' }, 'history');
+    await create(
+      {
+        type: 'string',
+        key: 'layout',
+        name: 'Layout',
+        variants,
+        offVariant: 'one-page',
+        defaultOutcome: { kind: 'variant', variant: 'one-page' },
+      },
+      'history',
+    );
+    const targeting = `${flagsPath('history')}/layout/environments/production/targeting`;
+    expect(
+      (
+        await call('PUT', targeting, {
+          baseVersion: 1,
+          rules: [toModal],
+          defaultOutcome: { kind: 'variant', variant: 'steps' },
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (await call('POST', `${flagsPath('history')}/layout/environments/production/enable`)).status,
+    ).toBe(200);
+
+    const { items, nextCursor } = await versionsOf('layout');
+    expect(nextCursor).toBeUndefined();
+    expect(
+      items.map(({ version, change, restoredVersion }) => [version, change, restoredVersion]),
+    ).toEqual([
+      [3, 'enable', null],
+      [2, 'targeting', null],
+      [1, 'create', null],
+    ]);
+    expect(items[0]).toEqual({
+      version: 3,
+      publishedAt: timestamp,
+      change: 'enable',
+      restoredVersion: null,
+      content: {
+        key: 'layout',
+        type: 'string',
+        variants,
+        offVariant: 'one-page',
+        enabled: true,
+        rules: [{ id: expect.stringMatching(/^r_/), ...toModal }],
+        defaultOutcome: { kind: 'variant', variant: 'steps' },
+        minFormatVersion: 1,
+      },
+    });
+    expect(JSON.stringify(items)).not.toContain('salt');
+  });
+
+  it('pages through the history with a cursor', async () => {
+    const first = await versionsOf('layout', '?limit=2');
+    expect(first.items.map(({ version }) => version)).toEqual([3, 2]);
+    const second = await versionsOf('layout', `?limit=2&cursor=${first.nextCursor ?? ''}`);
+    expect(second.items.map(({ version }) => version)).toEqual([1]);
+    expect(second.nextCursor).toBeUndefined();
+  });
+
+  it('does not roll back to a version of another environment', async () => {
+    const reply = await call('POST', rollbackPath('layout', 2, 'dev'), { baseVersion: 1 });
+    expect(reply.status).toBe(404);
+    expect(reply.body).toMatchObject({ code: 'VERSION_NOT_FOUND' });
+  });
+
+  it('rolls back the rules and the default outcome and keeps the on/off state', async () => {
+    const reply = await call('POST', rollbackPath('layout', 1), { baseVersion: 3 });
+    expect(reply.status).toBe(200);
+    const production = flagSchema
+      .parse(reply.body)
+      .environments.find(({ key }) => key === 'production');
+    expect(production).toMatchObject({
+      version: 4,
+      enabled: true,
+      rules: [],
+      defaultOutcome: { kind: 'variant', variant: 'one-page' },
+    });
+    const [latest] = (await versionsOf('layout')).items;
+    expect(latest).toMatchObject({
+      version: 4,
+      change: 'rollback',
+      restoredVersion: 1,
+      content: { enabled: true, rules: [] },
+    });
+  });
+
+  it('keeps the ids of the rules it restores', async () => {
+    const before = (await versionsOf('layout')).items.find(({ version }) => version === 2);
+    await call('POST', rollbackPath('layout', 2), { baseVersion: 4 });
+    const [latest] = (await versionsOf('layout')).items;
+    expect(latest?.content.rules).toEqual(before?.content.rules);
+  });
+
+  it.each([
+    ['an older base version', 5, { baseVersion: 4 }, 409, 'VERSION_CONFLICT'],
+    ['an unknown version', 99, { baseVersion: 5 }, 404, 'VERSION_NOT_FOUND'],
+    ['a version that is not a number', 'latest', { baseVersion: 5 }, 404, 'VERSION_NOT_FOUND'],
+    ['a body without a base version', 1, {}, 400, 'VALIDATION_FAILED'],
+  ])('answers a rollback to %s with %i %s', async (_label, version, body, status, code) => {
+    const reply = await call('POST', rollbackPath('layout', version), body);
+    expect(reply.status).toBe(status);
+    expect(reply.body).toMatchObject({ code });
+  });
+
+  it('answers 409 VARIANT_REMOVED for a version that uses a variant the flag no longer has', async () => {
+    expect((await call('POST', rollbackPath('layout', 1), { baseVersion: 5 })).status).toBe(200);
+    expect(
+      (await call('PATCH', `${flagsPath('history')}/layout`, { variants: variants.slice(0, 2) }))
+        .status,
+    ).toBe(200);
+    const reply = await call('POST', rollbackPath('layout', 2), { baseVersion: 7 });
+    expect(reply.status).toBe(409);
+    expect(reply.body).toMatchObject({
+      code: 'VARIANT_REMOVED',
+      detail: 'Version 2 uses variant modal, which the flag no longer has',
+    });
+  });
+
+  it('reshuffles the salt and publishes it in every environment', async () => {
+    const [before] = await currentSalts();
+    const reply = await call('POST', `${flagsPath('history')}/layout/reshuffle-salt`);
+    expect(reply.status).toBe(200);
+    expect(reply.body).not.toHaveProperty('salt');
+    const after = await currentSalts();
+    expect(after).toHaveLength(1);
+    expect(after[0]).not.toBe(before);
+    expect((await historyOf('history', 'layout')).slice(-3)).toEqual([
+      'dev:3:salt',
+      'staging:3:salt',
+      'production:8:salt',
+    ]);
+  });
+
+  it('reads the history of an archived flag, but refuses to change it', async () => {
+    await call('POST', `${flagsPath('history')}/layout/archive`);
+    expect((await versionsOf('layout')).items[0]?.version).toBe(8);
+    for (const [path, body] of [
+      [rollbackPath('layout', 1), { baseVersion: 8 }],
+      [`${flagsPath('history')}/layout/reshuffle-salt`, undefined],
+    ] as const) {
+      expect((await call('POST', path, body)).body).toMatchObject({
+        status: 409,
+        code: 'FLAG_ARCHIVED',
+      });
+    }
+  });
+
+  it.each([
+    ['a cursor it did not issue', `${historyPath('layout')}?cursor=MA`, 400, 'INVALID_CURSOR'],
+    ['an unknown flag', historyPath('nope'), 404, 'FLAG_NOT_FOUND'],
+    ['an unknown environment', historyPath('layout', 'qa'), 404, 'ENVIRONMENT_NOT_FOUND'],
+  ])('answers a history request for %s with %i %s', async (_label, path, status, code) => {
+    const reply = await call('GET', path);
+    expect(reply.status).toBe(status);
+    expect(reply.body).toMatchObject({ code });
   });
 });
