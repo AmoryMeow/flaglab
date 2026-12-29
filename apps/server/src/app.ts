@@ -8,6 +8,7 @@ import { useJsonBody } from '#src/errors/json-body.js';
 import { assignRequestId } from '#src/logging/request-id.js';
 import { buildOpenApiDocument } from '#src/openapi/openapi.js';
 import { OpenApiDocument } from '#src/openapi/openapi-document.js';
+import { sdkCors } from '#src/sdk/sdk-cors.js';
 
 export const APP_OPTIONS: NestApplicationOptions = {
   // Nest calls process.abort() on a startup error by default; throwing lets tests assert on it.
@@ -40,6 +41,7 @@ export function configureApp(app: NestExpressApplication): NestExpressApplicatio
   app.flushLogs();
   app.disable('x-powered-by');
   app.use(assignRequestId);
+  app.use(sdkCors);
   useJsonBody(app);
 
   app.setGlobalPrefix('api/v1', { exclude: ['healthz', 'readyz'] });
