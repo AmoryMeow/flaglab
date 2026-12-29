@@ -56,11 +56,15 @@ const FLAG_ROW = [
   '2026-12-06 10:00:00+00',
 ];
 
-// A state row in the order of the select in find(): environment key, enabled, killedAt, outcome.
+// A state row in the order of the select in find(): environment key, enabled, killedAt, outcome,
+// version.
 const STATE_ROWS = [
-  ['dev', false, null, OUTCOME],
-  ['production', false, null, OUTCOME],
+  ['dev', false, null, OUTCOME, 1],
+  ['production', false, null, OUTCOME, 1],
 ];
+
+// The rows that UPDATE flag_environments ... RETURNING gives back when create() publishes version 1.
+const PUBLISHED_STATES = ENVIRONMENT_IDS.map((id) => [FLAG_ID, id, false, null, OUTCOME, [], 1]);
 
 type Answers = {
   inserted?: unknown[];
@@ -99,17 +103,19 @@ function serviceAnswering({
     }
     const rows = text.startsWith('insert into "flags"')
       ? inserted
-      : text.includes('from "environments"')
-        ? ENVIRONMENT_IDS.map((id, index) => [id, ENVIRONMENT_KEYS[index]])
-        : text.includes('from "flag_environments"')
-          ? text.includes(' in (')
-            ? pageStates
-            : text.includes('"enabled"')
-              ? STATE_ROWS
-              : outcomes
-          : text.includes('from "flags"')
-            ? found
-            : [];
+      : text.startsWith('update "flag_environments" set "version"')
+        ? PUBLISHED_STATES
+        : text.includes('from "environments"')
+          ? ENVIRONMENT_IDS.map((id, index) => [id, ENVIRONMENT_KEYS[index]])
+          : text.includes('from "flag_environments"')
+            ? text.includes(' in (')
+              ? pageStates
+              : text.includes('"enabled"')
+                ? STATE_ROWS
+                : outcomes
+            : text.includes('from "flags"')
+              ? found
+              : [];
     return Promise.resolve({ rows, fields: [] });
   };
   const client = { query, release: () => undefined };
@@ -126,13 +132,31 @@ describe('creating a flag', () => {
     const created = await service.create(PROJECT_ID, BOOLEAN_INPUT);
     expect(created.flag).toMatchObject({ id: FLAG_ID, key: 'new-checkout' });
     expect(created.states).toEqual([
-      { environment: 'dev', enabled: false, killedAt: null, defaultOutcome: OUTCOME },
-      { environment: 'production', enabled: false, killedAt: null, defaultOutcome: OUTCOME },
+      { environment: 'dev', enabled: false, killedAt: null, defaultOutcome: OUTCOME, version: 1 },
+      {
+        environment: 'production',
+        enabled: false,
+        killedAt: null,
+        defaultOutcome: OUTCOME,
+        version: 1,
+      },
     ]);
     const states = insertInto(statements, 'flag_environments');
     for (const id of ENVIRONMENT_IDS) {
       expect(states?.values).toContain(id);
     }
+  });
+
+  it('publishes a version in every environment and raises their revisions', async () => {
+    const { service, statements } = serviceAnswering({});
+    await service.create(PROJECT_ID, BOOLEAN_INPUT);
+    const versions = insertInto(statements, 'flag_versions')?.values ?? [];
+    for (const id of ENVIRONMENT_IDS) {
+      expect(versions).toContain(id);
+    }
+    expect(versions.filter((value) => value === 'create')).toHaveLength(ENVIRONMENT_IDS.length);
+    const revisions = statements.find(({ text }) => text.startsWith('update "environments"'));
+    expect(revisions?.values).toEqual(ENVIRONMENT_IDS);
   });
 
   it('gives a boolean flag the variants true and false, the source admin and a random salt', async () => {
@@ -483,9 +507,9 @@ describe('listing flags', () => {
     const { service, statements } = serviceAnswering({
       found: [FLAG_ROW, SECOND_ROW, [...FLAG_ROW]],
       pageStates: [
-        [FLAG_ID, 'dev', true, null, OUTCOME],
-        [SECOND_ID, 'dev', false, null, OUTCOME],
-        [FLAG_ID, 'production', false, null, OUTCOME],
+        [FLAG_ID, 'dev', true, null, OUTCOME, 2],
+        [SECOND_ID, 'dev', false, null, OUTCOME, 1],
+        [FLAG_ID, 'production', false, null, OUTCOME, 1],
       ],
     });
     const { page, more } = await service.list(PROJECT_ID, { ...QUERY, limit: 2 });
@@ -501,6 +525,7 @@ describe('listing flags', () => {
       enabled: true,
       killedAt: null,
       defaultOutcome: OUTCOME,
+      version: 2,
     });
     const states = statements.find(({ text }) => text.includes(' in ('));
     expect(states?.values).toEqual([FLAG_ID, SECOND_ID]);

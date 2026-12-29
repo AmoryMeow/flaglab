@@ -216,6 +216,7 @@ describe('a flag in a response', () => {
         enabled: false,
         killedAt: null,
         defaultOutcome: { kind: 'variant', variant: 'true' },
+        version: 1,
       },
     ],
   };

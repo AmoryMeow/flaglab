@@ -24,6 +24,8 @@ export const environments = pgTable(
     key: text().notNull(),
     production: boolean().notNull(),
     position: integer().notNull(),
+    // Grows with every change to the configuration SDKs receive.
+    revision: integer().notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [

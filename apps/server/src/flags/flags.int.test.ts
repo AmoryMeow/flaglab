@@ -1,4 +1,4 @@
-import { flagListSchema, flagSchema } from '@flaglab/contracts';
+import { flagConfigSchema, flagListSchema, flagSchema } from '@flaglab/contracts';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -95,6 +95,7 @@ describe('the flags API', () => {
       enabled: false,
       killedAt: null,
       defaultOutcome: { kind: 'variant', variant: 'true' },
+      version: 1,
     };
     expect(reply.body).toEqual({
       key: 'new-checkout',
@@ -116,6 +117,43 @@ describe('the flags API', () => {
         { key: 'production', ...disabled },
       ],
     });
+  });
+
+  it('publishes version 1 of a new flag in every environment and raises each revision once', async () => {
+    const versions = await select(
+      `SELECT e.key AS environment, e.revision, v.version, v.change, v.snapshot
+       FROM flag_versions v
+       JOIN environments e ON e.id = v.environment_id
+       JOIN flags f ON f.id = v.flag_id
+       WHERE f.key = 'new-checkout' AND f.project_id = e.project_id
+       ORDER BY e.position`,
+    );
+    const salts = await select(`SELECT salt FROM flags WHERE key = 'new-checkout'`);
+    expect(versions).toEqual(
+      ['dev', 'staging', 'production'].map((environment) => ({
+        environment,
+        revision: 1,
+        version: 1,
+        change: 'create',
+        snapshot: {
+          key: 'new-checkout',
+          type: 'boolean',
+          variants: [
+            { key: 'true', value: true },
+            { key: 'false', value: false },
+          ],
+          offVariant: 'false',
+          salt: salts[0]?.salt,
+          enabled: false,
+          rules: [],
+          defaultOutcome: { kind: 'variant', variant: 'true' },
+          minFormatVersion: 1,
+        },
+      })),
+    );
+    for (const { snapshot } of versions) {
+      expect(flagConfigSchema.parse(snapshot)).toEqual(snapshot);
+    }
   });
 
   it('reads a flag exactly as it was created', async () => {
@@ -248,6 +286,16 @@ async function query(text: string): Promise<void> {
   await client.connect();
   try {
     await client.query(text);
+  } finally {
+    await client.end();
+  }
+}
+
+async function select(text: string): Promise<Record<string, unknown>[]> {
+  const client = new Client({ connectionString: testServices().databaseUrl });
+  await client.connect();
+  try {
+    return (await client.query<Record<string, unknown>>(text)).rows;
   } finally {
     await client.end();
   }
@@ -630,6 +678,9 @@ describe('listing flags', () => {
       expect(second.items.map(({ key }) => key)).toEqual(['checkout', 'new-checkout']);
     } finally {
       await query(
+        `DELETE FROM flag_versions WHERE flag_id IN (SELECT id FROM flags WHERE key = 'aaa')`,
+      );
+      await query(
         `DELETE FROM flag_environments WHERE flag_id IN (SELECT id FROM flags WHERE key = 'aaa')`,
       );
       await query(`DELETE FROM flags WHERE key = 'aaa'`);
@@ -667,5 +718,28 @@ describe('listing flags', () => {
     const reply = await call('GET', '/projects/nope/flags');
     expect(reply.status).toBe(404);
     expect(reply.body).toMatchObject({ code: 'PROJECT_NOT_FOUND' });
+  });
+});
+
+describe('publishing', () => {
+  it('creates flags concurrently without a deadlock and counts every one in each revision', async () => {
+    const { status } = await call('POST', '/projects', { key: 'concurrent', name: 'Concurrent' });
+    expect(status).toBe(201);
+    const flagKeys = Array.from({ length: 20 }, (_, index) => `flag-${index}`);
+    const replies = await Promise.all(
+      flagKeys.map((key) =>
+        call('POST', flagsPath('concurrent'), { type: 'boolean', key, name: key }),
+      ),
+    );
+    expect(replies.map((reply) => reply.status)).toEqual(flagKeys.map(() => 201));
+    const revisions = await select(
+      `SELECT e.key, e.revision FROM environments e JOIN projects p ON p.id = e.project_id
+       WHERE p.key = 'concurrent' ORDER BY e.position`,
+    );
+    expect(revisions).toEqual([
+      { key: 'dev', revision: 20 },
+      { key: 'staging', revision: 20 },
+      { key: 'production', revision: 20 },
+    ]);
   });
 });

@@ -9,18 +9,17 @@ import {
 } from '@flaglab/contracts';
 import { and, asc, eq, ilike, inArray, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm';
 import type { z } from 'zod';
-import { DATABASE, type Database } from '#src/db/database.module.js';
+import { DATABASE, type Database, type Transaction } from '#src/db/database.module.js';
 import { isUniqueViolation } from '#src/db/errors.js';
 import { environments, flagEnvironments, flags, type Outcome } from '#src/db/schema/index.js';
 import { ProblemException } from '#src/errors/problem.js';
 import { containsPattern } from '#src/flags/flag-list.js';
+import { publish } from '#src/flags/publish.js';
 
 export type FlagRow = typeof flags.$inferSelect;
 export type CreateFlagInput = z.output<typeof createFlagSchema>;
 export type UpdateFlagInput = z.output<typeof updateFlagSchema>;
 export type KillFlagInput = z.output<typeof killFlagSchema>;
-
-type Transaction = Parameters<Parameters<Database['transaction']>[0]>[0];
 
 /** The state of a flag in one environment, with the environment's key. */
 export type FlagState = {
@@ -28,6 +27,7 @@ export type FlagState = {
   enabled: boolean;
   killedAt: Date | null;
   defaultOutcome: Outcome;
+  version: number;
 };
 
 export type FlagWithStates = { flag: FlagRow; states: FlagState[] };
@@ -82,6 +82,13 @@ export class FlagsService {
             environmentId: environment.id,
             defaultOutcome: input.defaultOutcome,
           })),
+        );
+
+        await publish(
+          tx,
+          row.id,
+          projectEnvironments.map(({ id }) => id),
+          'create',
         );
       });
     } catch (error) {
@@ -277,6 +284,7 @@ export class FlagsService {
         enabled: flagEnvironments.enabled,
         killedAt: flagEnvironments.killedAt,
         defaultOutcome: flagEnvironments.defaultOutcome,
+        version: flagEnvironments.version,
       })
       .from(flagEnvironments)
       .innerJoin(environments, eq(environments.id, flagEnvironments.environmentId))
@@ -293,11 +301,12 @@ export class FlagsService {
         flag,
         states: states
           .filter((state) => state.flagId === flag.id)
-          .map(({ environment, enabled, killedAt, defaultOutcome }) => ({
+          .map(({ environment, enabled, killedAt, defaultOutcome, version }) => ({
             environment,
             enabled,
             killedAt,
             defaultOutcome,
+            version,
           })),
       })),
       more,
@@ -320,6 +329,7 @@ export class FlagsService {
         enabled: flagEnvironments.enabled,
         killedAt: flagEnvironments.killedAt,
         defaultOutcome: flagEnvironments.defaultOutcome,
+        version: flagEnvironments.version,
       })
       .from(flagEnvironments)
       .innerJoin(environments, eq(environments.id, flagEnvironments.environmentId))

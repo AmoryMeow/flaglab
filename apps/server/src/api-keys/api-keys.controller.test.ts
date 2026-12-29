@@ -33,6 +33,7 @@ const ENVIRONMENT: EnvironmentRow = {
   key: 'production',
   production: true,
   position: 2,
+  revision: 0,
   createdAt: new Date('2026-12-05T10:00:00Z'),
 };
 
