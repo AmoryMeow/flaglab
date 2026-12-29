@@ -104,9 +104,30 @@ const cases: readonly Case[] = [
   {
     file: 'packages/sdk-js/src/contracts.ts',
     code: "import { x } from '@flaglab/contracts';",
+    forbidden: true,
+  },
+  {
+    file: 'packages/sdk-js/src/contracts-type.ts',
+    code: "import type { X } from '@flaglab/contracts';",
+    forbidden: false,
+  },
+  {
+    file: 'packages/sdk-js/src/envelope.ts',
+    code: "import { parseEnvelope } from '@flaglab/contracts/envelope';",
     forbidden: false,
   },
   { file: 'packages/sdk-js/src/ui.ts', code: "import { x } from '@flaglab/ui';", forbidden: true },
+  { file: 'packages/sdk-js/src/zod.ts', code: "import { z } from 'zod';", forbidden: true },
+  {
+    file: 'packages/sdk-js/src/zod-mini.ts',
+    code: "import { z } from 'zod/mini';",
+    forbidden: true,
+  },
+  {
+    file: 'packages/sdk-js/src/property.test.ts',
+    code: "import * as fc from 'fast-check';",
+    forbidden: false,
+  },
   { file: 'packages/ui/src/react.ts', code: "import { useState } from 'react';", forbidden: false },
   { file: 'packages/ui/src/sdk.ts', code: "import { x } from '@flaglab/sdk-js';", forbidden: true },
 

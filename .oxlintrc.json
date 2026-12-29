@@ -59,10 +59,57 @@
         "typescript/no-restricted-imports": [
           "error",
           {
+            "paths": [
+              {
+                "name": "@flaglab/contracts",
+                "allowTypeImports": true,
+                "message": "sdk-js imports values only from @flaglab/contracts/envelope: the rest of contracts pulls in zod."
+              }
+            ],
             "patterns": [
               {
-                "group": ["@flaglab/*", "!@flaglab/rules", "!@flaglab/contracts"],
-                "message": "sdk-js may import only @flaglab/rules and @flaglab/contracts."
+                "group": [
+                  "*",
+                  "!./**",
+                  "!#src/**",
+                  "!@flaglab/rules",
+                  "!@flaglab/contracts",
+                  "!@flaglab/contracts/envelope"
+                ],
+                "message": "sdk-js imports only its own files, @flaglab/rules and @flaglab/contracts: anything else ends up in its bundle."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/sdk-js/src/**/*.test.ts"],
+      "rules": {
+        "typescript/no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@flaglab/contracts",
+                "allowTypeImports": true,
+                "message": "sdk-js imports values only from @flaglab/contracts/envelope: the rest of contracts pulls in zod."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "*",
+                  "!./**",
+                  "!#src/**",
+                  "!@flaglab/rules",
+                  "!@flaglab/contracts",
+                  "!@flaglab/contracts/envelope",
+                  "!vitest",
+                  "!fast-check",
+                  "!node:*"
+                ],
+                "message": "Tests of sdk-js import only what the package does, vitest, fast-check and Node built-ins."
               }
             ]
           }
