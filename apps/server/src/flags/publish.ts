@@ -10,6 +10,7 @@ import {
   flagVersions,
   type VersionChange,
 } from '#src/db/schema/index.js';
+import { recordRaisedRevisions } from '#src/revisions/raised-revisions.js';
 
 type FlagRow = typeof flags.$inferSelect;
 type StateRow = typeof flagEnvironments.$inferSelect;
@@ -33,7 +34,7 @@ export async function flagEnvironmentIds(tx: Transaction, flagId: string): Promi
   return rows.map(({ id }) => id);
 }
 
-/** Adds 1 to the revision of each environment. */
+/** Adds 1 to the revision of each environment; they are announced once the transaction commits. */
 export async function raiseRevisions(tx: Transaction, environmentIds: string[]): Promise<void> {
   // Two transactions that lock the same environments in a different order would deadlock.
   await tx
@@ -43,10 +44,12 @@ export async function raiseRevisions(tx: Transaction, environmentIds: string[]):
     .orderBy(environments.id)
     .for('no key update');
 
-  await tx
+  const raised = await tx
     .update(environments)
     .set({ revision: sql`${environments.revision} + 1` })
-    .where(inArray(environments.id, environmentIds));
+    .where(inArray(environments.id, environmentIds))
+    .returning({ id: environments.id, revision: environments.revision });
+  recordRaisedRevisions(tx, raised);
 }
 
 /**

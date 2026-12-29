@@ -1,4 +1,6 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
+import { Redis } from 'ioredis';
+import { PinoLogger } from 'nestjs-pino';
 import { DatabaseError, Pool } from 'pg';
 import { describe, expect, it } from 'vitest';
 import { ProblemException } from '#src/errors/problem.js';
@@ -7,6 +9,7 @@ import {
   FlagsService,
   type UpdateTargetingInput,
 } from '#src/flags/flags.service.js';
+import { RevisionAnnouncer } from '#src/revisions/revision-announcer.js';
 
 const PROJECT_ID = '00000000-0000-4000-8000-000000000001';
 const FLAG_ID = '00000000-0000-4000-8000-000000000005';
@@ -89,6 +92,15 @@ function uniqueViolation(constraint: string): DatabaseError {
   });
 }
 
+// The environments announced after the transaction committed, in order.
+function announcedAfterCommit(statements: { text: string }[]): string[] {
+  const commit = statements.findIndex(({ text }) => text === 'commit');
+  return statements
+    .slice(commit + 1)
+    .filter(({ text }) => text.startsWith('publish revisions:'))
+    .map(({ text }) => text.slice('publish revisions:'.length));
+}
+
 // A pool that answers each statement by the table it reads or writes and records what ran, with
 // the parameters of each; Drizzle runs both plain queries and transactions on it.
 function serviceAnswering({
@@ -122,22 +134,32 @@ function serviceAnswering({
             ? changed.map((id) => [id])
             : text.startsWith('select "environment_id" from "flag_environments"')
               ? ENVIRONMENT_IDS.map((id) => [id])
-              : text.includes('from "environments"')
-                ? ENVIRONMENT_IDS.map((id, index) => [id, ENVIRONMENT_KEYS[index]])
-                : text.includes('from "flag_environments"')
-                  ? text.includes(' in (')
-                    ? pageStates
-                    : text.includes('"enabled"')
-                      ? STATE_ROWS
-                      : outcomes
-                  : text.includes('from "flags"')
-                    ? found
-                    : [];
+              : text.startsWith('update "environments" set "revision"')
+                ? ENVIRONMENT_IDS.map((id) => [id, 2])
+                : text.includes('from "environments"')
+                  ? ENVIRONMENT_IDS.map((id, index) => [id, ENVIRONMENT_KEYS[index]])
+                  : text.includes('from "flag_environments"')
+                    ? text.includes(' in (')
+                      ? pageStates
+                      : text.includes('"enabled"')
+                        ? STATE_ROWS
+                        : outcomes
+                    : text.includes('from "flags"')
+                      ? found
+                      : [];
     return Promise.resolve({ rows, fields: [] });
   };
   const client = { query, release: () => undefined };
   const pool = Object.assign(new Pool(), { query, connect: () => Promise.resolve(client) });
-  return { service: new FlagsService(drizzle(pool)), statements };
+  const db = drizzle(pool);
+  const redis = Object.assign(new Redis({ lazyConnect: true }), {
+    publish: (channel: string, message: string) => {
+      statements.push({ text: `publish ${channel}`, values: [message] });
+      return Promise.resolve(1);
+    },
+  });
+  const announcer = new RevisionAnnouncer(db, redis, new PinoLogger({}));
+  return { service: new FlagsService(db, announcer), statements };
 }
 
 const insertInto = (statements: { text: string; values: unknown[] }[], table: string) =>
@@ -182,6 +204,13 @@ describe('creating a flag', () => {
     expect(versions.filter((value) => value === 'create')).toHaveLength(ENVIRONMENT_IDS.length);
     const revisions = statements.find(({ text }) => text.startsWith('update "environments"'));
     expect(revisions?.values).toEqual(ENVIRONMENT_IDS);
+    expect(announcedAfterCommit(statements)).toEqual(ENVIRONMENT_IDS);
+  });
+
+  it('announces the revisions an archive raises once it commits', async () => {
+    const { service, statements } = serviceAnswering({});
+    await service.archive(PROJECT_ID, 'new-checkout');
+    expect(announcedAfterCommit(statements)).toEqual(ENVIRONMENT_IDS);
   });
 
   it('gives a boolean flag the variants true and false, the source admin and a random salt', async () => {
