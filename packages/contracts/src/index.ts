@@ -13,7 +13,11 @@ export {
   MAX_CHECK_VALUE_LENGTH,
   MAX_CHECK_VALUES,
 } from '#src/check.js';
-export { environmentConfigSchema, unsupportedFlagConfigSchema } from '#src/config.js';
+export {
+  environmentConfigSchema,
+  sdkConfigSchema,
+  unsupportedFlagConfigSchema,
+} from '#src/config.js';
 export {
   environmentStateSchema,
   flagConfigSchema,

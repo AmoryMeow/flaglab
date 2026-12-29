@@ -15,7 +15,15 @@ export const OPERATION_METHODS = [
 ] as const;
 
 export function buildOpenApiDocument(app: INestApplication): OpenAPIObject {
-  const config = new DocumentBuilder().setTitle('Flaglab').setVersion('1').build();
+  const config = new DocumentBuilder()
+    .setTitle('Flaglab')
+    .setVersion('1')
+    .addBearerAuth({
+      type: 'http',
+      scheme: 'bearer',
+      description: 'An API key of the environment.',
+    })
+    .build();
   // Listed even when no route declares a problem response, so clients always get the schema.
   const doc = SwaggerModule.createDocument(app, config, { extraModels: [ProblemDto] });
   addDefaultProblemResponse(doc);

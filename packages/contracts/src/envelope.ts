@@ -8,6 +8,8 @@ export type EnvelopeFlag = { readonly minFormatVersion: number };
 export type Envelope = {
   readonly formatVersion: number;
   readonly flags: Readonly<Record<string, EnvelopeFlag>>;
+  /** The environment revision, which the SDK payload adds to the configuration. */
+  readonly revision?: number;
 };
 
 export type EnvelopeResult =
@@ -52,5 +54,12 @@ export function parseEnvelope(input: unknown): EnvelopeResult {
   if (!isRecord(flags) || !hasFlagVersions(flags)) {
     return INVALID;
   }
-  return { kind: 'supported', envelope: { formatVersion, flags } };
+  const revision = input['revision'];
+  if (revision === undefined) {
+    return { kind: 'supported', envelope: { formatVersion, flags } };
+  }
+  if (typeof revision !== 'number' || !Number.isSafeInteger(revision) || revision < 0) {
+    return INVALID;
+  }
+  return { kind: 'supported', envelope: { formatVersion, flags, revision } };
 }
