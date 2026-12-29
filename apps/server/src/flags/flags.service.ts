@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { Inject, Injectable } from '@nestjs/common';
 import {
   BOOLEAN_FLAG_VARIANTS,
@@ -14,7 +15,7 @@ import { isUniqueViolation } from '#src/db/errors.js';
 import { environments, flagEnvironments, flags, type Outcome } from '#src/db/schema/index.js';
 import { ProblemException } from '#src/errors/problem.js';
 import { containsPattern } from '#src/flags/flag-list.js';
-import { publish } from '#src/flags/publish.js';
+import { flagEnvironmentIds, publish, raiseRevisions } from '#src/flags/publish.js';
 
 export type FlagRow = typeof flags.$inferSelect;
 export type CreateFlagInput = z.output<typeof createFlagSchema>;
@@ -162,6 +163,14 @@ export class FlagsService {
           offVariant: input.offVariant,
         })
         .where(eq(flags.id, flag.id));
+
+      const variantsChanged =
+        input.variants !== undefined && !isDeepStrictEqual(input.variants, flag.variants);
+      const offVariantChanged =
+        input.offVariant !== undefined && input.offVariant !== flag.offVariant;
+      if (variantsChanged || offVariantChanged) {
+        await publish(tx, flag.id, await flagEnvironmentIds(tx, flag.id), 'variants');
+      }
     });
   }
 
@@ -172,15 +181,23 @@ export class FlagsService {
     enabled: boolean,
   ): Promise<FlagWithStates | undefined> {
     return this.change(projectId, key, { rejectArchived: true }, async (tx, flag) => {
-      await tx
+      const changed = await tx
         .update(flagEnvironments)
         .set(enabled ? { enabled: true, killedAt: null } : { enabled: false })
         .where(
           and(
             eq(flagEnvironments.flagId, flag.id),
             eq(flagEnvironments.environmentId, environmentId),
+            eq(flagEnvironments.enabled, !enabled),
           ),
-        );
+        )
+        .returning({ id: flagEnvironments.environmentId });
+      await publish(
+        tx,
+        flag.id,
+        changed.map(({ id }) => id),
+        enabled ? 'enable' : 'disable',
+      );
     });
   }
 
@@ -214,7 +231,7 @@ export class FlagsService {
         }
       }
 
-      await tx
+      const killed = await tx
         .update(flagEnvironments)
         .set({ enabled: false, killedAt: new Date() })
         .where(
@@ -223,7 +240,14 @@ export class FlagsService {
             inArray(flagEnvironments.environmentId, ids),
             eq(flagEnvironments.enabled, true),
           ),
-        );
+        )
+        .returning({ id: flagEnvironments.environmentId });
+      await publish(
+        tx,
+        flag.id,
+        killed.map(({ id }) => id),
+        'kill',
+      );
     });
   }
 
@@ -231,6 +255,8 @@ export class FlagsService {
     return this.change(projectId, key, { rejectArchived: false }, async (tx, flag) => {
       if (flag.archivedAt === null) {
         await tx.update(flags).set({ archivedAt: new Date() }).where(eq(flags.id, flag.id));
+        // The flag leaves the configuration SDKs receive, so it changes without a new version.
+        await raiseRevisions(tx, await flagEnvironmentIds(tx, flag.id));
       }
     });
   }
@@ -243,6 +269,7 @@ export class FlagsService {
           .update(flagEnvironments)
           .set({ enabled: false, killedAt: null })
           .where(eq(flagEnvironments.flagId, flag.id));
+        await publish(tx, flag.id, await flagEnvironmentIds(tx, flag.id), 'unarchive');
       }
     });
   }

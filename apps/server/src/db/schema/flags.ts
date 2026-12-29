@@ -21,7 +21,7 @@ import { environments, projects } from './projects.js';
 export type FlagVariant = { key: string; value: string | boolean };
 export type Outcome = z.output<typeof outcomeSchema>;
 export type FlagSnapshot = z.output<typeof flagConfigSchema>;
-export type VersionChange = 'create';
+export type VersionChange = 'create' | 'enable' | 'disable' | 'kill' | 'variants' | 'unarchive';
 
 export const flags = pgTable(
   'flags',
@@ -54,7 +54,8 @@ export const flags = pgTable(
   ],
 );
 
-// The current state of a flag in each environment. Its published versions are in flag_versions.
+// The current state of a flag in each environment. Its published versions are in flag_versions, and
+// the latest one always matches this row.
 export const flagEnvironments = pgTable(
   'flag_environments',
   {

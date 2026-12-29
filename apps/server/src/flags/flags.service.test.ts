@@ -63,14 +63,17 @@ const STATE_ROWS = [
   ['production', false, null, OUTCOME, 1],
 ];
 
-// The rows that UPDATE flag_environments ... RETURNING gives back when create() publishes version 1.
-const PUBLISHED_STATES = ENVIRONMENT_IDS.map((id) => [FLAG_ID, id, false, null, OUTCOME, [], 1]);
+// The rows that UPDATE flag_environments ... RETURNING gives back when a publish raises the versions.
+const statesWith = (outcome: unknown) =>
+  ENVIRONMENT_IDS.map((id) => [FLAG_ID, id, false, null, outcome, [], 1]);
 
 type Answers = {
   inserted?: unknown[];
   found?: unknown[];
   outcomes?: unknown[];
   pageStates?: unknown[];
+  changed?: string[];
+  published?: unknown[];
   failure?: Error;
 };
 
@@ -88,6 +91,8 @@ function serviceAnswering({
   found = [FLAG_ROW],
   outcomes = [],
   pageStates = [],
+  changed = [],
+  published = statesWith(OUTCOME),
   failure,
 }: Answers): {
   service: FlagsService;
@@ -104,18 +109,22 @@ function serviceAnswering({
     const rows = text.startsWith('insert into "flags"')
       ? inserted
       : text.startsWith('update "flag_environments" set "version"')
-        ? PUBLISHED_STATES
-        : text.includes('from "environments"')
-          ? ENVIRONMENT_IDS.map((id, index) => [id, ENVIRONMENT_KEYS[index]])
-          : text.includes('from "flag_environments"')
-            ? text.includes(' in (')
-              ? pageStates
-              : text.includes('"enabled"')
-                ? STATE_ROWS
-                : outcomes
-            : text.includes('from "flags"')
-              ? found
-              : [];
+        ? published
+        : text.startsWith('update "flag_environments" set "enabled"')
+          ? changed.map((id) => [id])
+          : text.startsWith('select "environment_id" from "flag_environments"')
+            ? ENVIRONMENT_IDS.map((id) => [id])
+            : text.includes('from "environments"')
+              ? ENVIRONMENT_IDS.map((id, index) => [id, ENVIRONMENT_KEYS[index]])
+              : text.includes('from "flag_environments"')
+                ? text.includes(' in (')
+                  ? pageStates
+                  : text.includes('"enabled"')
+                    ? STATE_ROWS
+                    : outcomes
+                : text.includes('from "flags"')
+                  ? found
+                  : [];
     return Promise.resolve({ rows, fields: [] });
   };
   const client = { query, release: () => undefined };
@@ -324,9 +333,34 @@ describe('updating a flag', () => {
     const { service, statements } = serviceAnswering({
       found: [STRING_ROW],
       outcomes: [['production', { kind: 'variant', variant: 'b' }]],
+      published: statesWith({ kind: 'variant', variant: 'b' }),
     });
     await service.update(PROJECT_ID, 'layout', { variants: variantsWithout('a'), offVariant: 'c' });
     expect(updated(statements)).toMatch(/set "variants" = \$1, "off_variant" = \$2 where/);
+  });
+
+  it.each([
+    ['new variants', { variants: variantsWithout('c') }],
+    ['a new off variant', { offVariant: 'b' }],
+  ])('publishes %s in every environment', async (_label, input) => {
+    const { service, statements } = serviceAnswering({
+      found: [STRING_ROW],
+      published: statesWith({ kind: 'variant', variant: 'b' }),
+    });
+    await service.update(PROJECT_ID, 'layout', input);
+    expect(publishedIn(statements)).toEqual(ENVIRONMENT_IDS);
+    expect(publishedChange(statements)).toBe('variants');
+    expect(revisionsRaised(statements)).toEqual(ENVIRONMENT_IDS);
+  });
+
+  it.each([
+    ['only the name', { name: 'Renamed', description: 'Text', owner: 'Team' }],
+    ['the same variants and off variant', { variants: variantsWithout('none'), offVariant: 'a' }],
+  ])('publishes nothing when it changes %s', async (_label, input) => {
+    const { service, statements } = serviceAnswering({ found: [STRING_ROW] });
+    await service.update(PROJECT_ID, 'layout', input);
+    expect(publishedIn(statements)).toBeUndefined();
+    expect(revisionsRaised(statements)).toBeUndefined();
   });
 });
 
@@ -335,18 +369,52 @@ const ARCHIVED_ROW = [...FLAG_ROW.slice(0, 11), '2026-12-06 11:00:00+00', FLAG_R
 const writes = (statements: { text: string; values: unknown[] }[]) =>
   statements.filter(({ text }) => text.startsWith('update '));
 
+const publishedIn = (statements: { text: string; values: unknown[] }[]) =>
+  statements
+    .find(({ text }) => text.startsWith('update "flag_environments" set "version"'))
+    ?.values.slice(1);
+
+const publishedChange = (statements: { text: string; values: unknown[] }[]) =>
+  insertInto(statements, 'flag_versions')?.values[3];
+
+const revisionsRaised = (statements: { text: string; values: unknown[] }[]) =>
+  statements.find(({ text }) => text.startsWith('update "environments"'))?.values;
+
 describe('changing the state of a flag', () => {
-  it('turns a flag on in one environment and clears the time it was killed', async () => {
+  it('turns a flag on where it is off, clears the time it was killed and publishes there', async () => {
+    const id = ENVIRONMENT_IDS[1] ?? '';
+    const { service, statements } = serviceAnswering({ changed: [id] });
+    await service.setEnabled(PROJECT_ID, 'new-checkout', id, true);
+    expect(writes(statements)[0]).toEqual({
+      text: expect.stringMatching(
+        /^update "flag_environments" set "enabled" = \$1, "killed_at" = \$2 where \("flag_environments"\."flag_id" = \$3 and "flag_environments"\."environment_id" = \$4 and "flag_environments"\."enabled" = \$5\) returning "environment_id"$/,
+      ),
+      values: [true, null, FLAG_ID, id, false],
+    });
+    expect(publishedIn(statements)).toEqual([id]);
+    expect(publishedChange(statements)).toBe('enable');
+    expect(revisionsRaised(statements)).toEqual([id]);
+  });
+
+  it('turns a flag off where it is on, keeps the time it was killed and publishes there', async () => {
+    const id = ENVIRONMENT_IDS[0] ?? '';
+    const { service, statements } = serviceAnswering({ changed: [id] });
+    await service.setEnabled(PROJECT_ID, 'new-checkout', id, false);
+    expect(writes(statements)[0]).toEqual({
+      text: expect.stringMatching(/^update "flag_environments" set "enabled" = \$1 where/),
+      values: [false, FLAG_ID, id, true],
+    });
+    expect(publishedChange(statements)).toBe('disable');
+  });
+
+  it.each([
+    ['turning on a flag that is on', true],
+    ['turning off a flag that is off', false],
+  ])('publishes nothing when %s', async (_label, enabled) => {
     const { service, statements } = serviceAnswering({});
-    await service.setEnabled(PROJECT_ID, 'new-checkout', ENVIRONMENT_IDS[1] ?? '', true);
-    expect(writes(statements)).toEqual([
-      {
-        text: expect.stringMatching(
-          /^update "flag_environments" set "enabled" = \$1, "killed_at" = \$2 where \("flag_environments"\."flag_id" = \$3 and "flag_environments"\."environment_id" = \$4\)$/,
-        ),
-        values: [true, null, FLAG_ID, ENVIRONMENT_IDS[1]],
-      },
-    ]);
+    await service.setEnabled(PROJECT_ID, 'new-checkout', ENVIRONMENT_IDS[0] ?? '', enabled);
+    expect(publishedIn(statements)).toBeUndefined();
+    expect(revisionsRaised(statements)).toBeUndefined();
   });
 
   it.each([
@@ -362,22 +430,23 @@ describe('changing the state of a flag', () => {
     ],
     ['archiving', (service: FlagsService) => service.archive(PROJECT_ID, 'new-checkout')],
   ])('locks the flag before %s it', async (_label, run) => {
-    const { service, statements } = serviceAnswering({});
+    const { service, statements } = serviceAnswering({ changed: ENVIRONMENT_IDS });
     await run(service);
     const lock = statements.findIndex(({ text }) => text.endsWith('for update'));
     expect(lock).toBeGreaterThanOrEqual(0);
     expect(statements.findIndex(({ text }) => text.startsWith('update '))).toBeGreaterThan(lock);
   });
 
-  it('turns a flag off and keeps the time it was killed', async () => {
+  it('locks the environments in the order of their ids before it raises their revisions', async () => {
     const { service, statements } = serviceAnswering({});
-    await service.setEnabled(PROJECT_ID, 'new-checkout', ENVIRONMENT_IDS[0] ?? '', false);
-    expect(writes(statements)).toEqual([
-      {
-        text: expect.stringMatching(/^update "flag_environments" set "enabled" = \$1 where/),
-        values: [false, FLAG_ID, ENVIRONMENT_IDS[0]],
-      },
-    ]);
+    await service.archive(PROJECT_ID, 'new-checkout');
+    const lock = statements.findIndex(({ text }) =>
+      /from "environments" where .* order by "environments"\."id" for no key update$/.test(text),
+    );
+    expect(lock).toBeGreaterThanOrEqual(0);
+    expect(
+      statements.findIndex(({ text }) => text.startsWith('update "environments"')),
+    ).toBeGreaterThan(lock);
   });
 
   it.each([
@@ -388,9 +457,25 @@ describe('changing the state of a flag', () => {
     await service.kill(PROJECT_ID, 'new-checkout', input);
     const [kill] = writes(statements);
     expect(kill?.text).toMatch(
-      /^update "flag_environments" set "enabled" = \$1, "killed_at" = \$2 where .* in \(.*\) and "flag_environments"\."enabled" = \$\d+\)$/,
+      /^update "flag_environments" set "enabled" = \$1, "killed_at" = \$2 where .* in \(.*\) and "flag_environments"\."enabled" = \$\d+\) returning "environment_id"$/,
     );
     expect(kill?.values).toEqual([false, expect.any(String), FLAG_ID, ...ids, true]);
+  });
+
+  it('publishes a kill only where the flag was on', async () => {
+    const id = ENVIRONMENT_IDS[1] ?? '';
+    const { service, statements } = serviceAnswering({ changed: [id] });
+    await service.kill(PROJECT_ID, 'new-checkout', { allEnvironments: true });
+    expect(publishedIn(statements)).toEqual([id]);
+    expect(publishedChange(statements)).toBe('kill');
+    expect(revisionsRaised(statements)).toEqual([id]);
+  });
+
+  it('publishes nothing when the flag is off everywhere it is killed', async () => {
+    const { service, statements } = serviceAnswering({});
+    await service.kill(PROJECT_ID, 'new-checkout', { allEnvironments: true });
+    expect(publishedIn(statements)).toBeUndefined();
+    expect(revisionsRaised(statements)).toBeUndefined();
   });
 
   it('refuses to kill in an environment the project lacks, and writes nothing', async () => {
@@ -403,21 +488,21 @@ describe('changing the state of a flag', () => {
     expect(writes(statements)).toEqual([]);
   });
 
-  it('archives an active flag', async () => {
+  it('archives an active flag and raises every revision without a new version', async () => {
     const { service, statements } = serviceAnswering({});
     await service.archive(PROJECT_ID, 'new-checkout');
-    expect(writes(statements)).toEqual([
-      {
-        text: expect.stringMatching(/^update "flags" set "archived_at" = \$1 where/),
-        values: [expect.any(String), FLAG_ID],
-      },
-    ]);
+    expect(writes(statements)[0]).toEqual({
+      text: expect.stringMatching(/^update "flags" set "archived_at" = \$1 where/),
+      values: [expect.any(String), FLAG_ID],
+    });
+    expect(publishedIn(statements)).toBeUndefined();
+    expect(revisionsRaised(statements)).toEqual(ENVIRONMENT_IDS);
   });
 
-  it('brings an archived flag back, off and not killed everywhere', async () => {
+  it('brings an archived flag back, off and not killed everywhere, and publishes it everywhere', async () => {
     const { service, statements } = serviceAnswering({ found: [ARCHIVED_ROW] });
     await service.unarchive(PROJECT_ID, 'new-checkout');
-    expect(writes(statements)).toEqual([
+    expect(writes(statements).slice(0, 2)).toEqual([
       {
         text: expect.stringMatching(/^update "flags" set "archived_at" = \$1 where/),
         values: [null, FLAG_ID],
@@ -429,6 +514,8 @@ describe('changing the state of a flag', () => {
         values: [false, null, FLAG_ID],
       },
     ]);
+    expect(publishedIn(statements)).toEqual(ENVIRONMENT_IDS);
+    expect(publishedChange(statements)).toBe('unarchive');
   });
 
   it.each([

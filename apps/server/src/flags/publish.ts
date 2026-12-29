@@ -24,6 +24,15 @@ export function buildSnapshot(flag: FlagRow, state: StateRow): FlagSnapshot {
   });
 }
 
+/** The ids of the environments a flag has a state in. */
+export async function flagEnvironmentIds(tx: Transaction, flagId: string): Promise<string[]> {
+  const rows = await tx
+    .select({ id: flagEnvironments.environmentId })
+    .from(flagEnvironments)
+    .where(eq(flagEnvironments.flagId, flagId));
+  return rows.map(({ id }) => id);
+}
+
 /** Adds 1 to the revision of each environment. */
 export async function raiseRevisions(tx: Transaction, environmentIds: string[]): Promise<void> {
   // Two transactions that lock the same environments in a different order would deadlock.
@@ -50,6 +59,9 @@ export async function publish(
   environmentIds: string[],
   change: VersionChange,
 ): Promise<void> {
+  if (environmentIds.length === 0) {
+    return;
+  }
   const [flag] = await tx.select().from(flags).where(eq(flags.id, flagId));
   if (flag === undefined) {
     throw new Error('The flag to publish was not found');
