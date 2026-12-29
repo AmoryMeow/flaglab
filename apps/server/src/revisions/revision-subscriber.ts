@@ -6,6 +6,8 @@ import { revisionChannel } from '#src/revisions/revision-channel.js';
 /** A Redis connection in subscriber mode: it can run no other command, so it is not `REDIS`. */
 export const REDIS_SUBSCRIBER = Symbol('REDIS_SUBSCRIBER');
 
+const SUBSCRIBE_TIMEOUT_MS = 5000;
+
 type Listener = { readonly hear: (revision: number) => void };
 type Subscription = { readonly listeners: Set<Listener>; readonly ready: Promise<unknown> };
 
@@ -40,9 +42,13 @@ export class RevisionSubscriber implements OnModuleInit, OnApplicationShutdown {
   /**
    * Calls `hear` with every revision announced for the environment once the returned promise
    * resolves, which is when Redis has confirmed the subscription. Rejects when Redis cannot
-   * confirm it. Resolves to the function that stops listening.
+   * confirm it within `timeoutMs`. Resolves to the function that stops listening.
    */
-  async subscribe(environmentId: string, hear: (revision: number) => void): Promise<() => void> {
+  async subscribe(
+    environmentId: string,
+    hear: (revision: number) => void,
+    timeoutMs = SUBSCRIBE_TIMEOUT_MS,
+  ): Promise<() => void> {
     const channel = revisionChannel(environmentId);
     let subscription = this.subscriptions.get(channel);
     if (subscription === undefined) {
@@ -52,14 +58,36 @@ export class RevisionSubscriber implements OnModuleInit, OnApplicationShutdown {
     const listener: Listener = { hear };
     subscription.listeners.add(listener);
     const joined = subscription;
+    let timer: NodeJS.Timeout | undefined;
+    // ioredis resends a SUBSCRIBE that was in flight when the connection dropped, and a hung
+    // server never answers it, so the caller would otherwise wait without limit.
+    const expired = new Promise<never>((_resolve, reject) => {
+      timer = setTimeout(() => {
+        reject(new Error('Redis did not confirm the subscription in time'));
+      }, timeoutMs);
+    });
     try {
-      await joined.ready;
+      await Promise.race([joined.ready, expired]);
     } catch (error) {
       this.leave(channel, joined, listener);
       throw error;
+    } finally {
+      clearTimeout(timer);
     }
     return () => {
       this.leave(channel, joined, listener);
+    };
+  }
+
+  /**
+   * Calls `listener` each time the connection becomes ready; after a reconnect ioredis has then
+   * resent the subscriptions. Announcements made while it was down are lost. Returns the function
+   * that stops it.
+   */
+  onReady(listener: () => void): () => void {
+    this.redis.on('ready', listener);
+    return () => {
+      this.redis.off('ready', listener);
     };
   }
 
