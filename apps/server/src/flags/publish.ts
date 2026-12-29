@@ -58,6 +58,7 @@ export async function publish(
   flagId: string,
   environmentIds: string[],
   change: VersionChange,
+  restoredVersion: number | null = null,
 ): Promise<void> {
   if (environmentIds.length === 0) {
     return;
@@ -84,6 +85,7 @@ export async function publish(
       environmentId: state.environmentId,
       version: state.version,
       change,
+      restoredVersion,
       snapshot: buildSnapshot(flag, state),
     })),
   );

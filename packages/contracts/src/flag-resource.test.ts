@@ -4,8 +4,10 @@ import {
   createFlagSchema,
   flagListSchema,
   flagSchema,
+  flagVersionListSchema,
   killFlagSchema,
   listFlagsQuerySchema,
+  listVersionsQuerySchema,
   outcomeRequestSchema,
   outcomeSchema,
   MAX_CHECK_VALUE_LENGTH,
@@ -13,6 +15,7 @@ import {
   MAX_CHECKS_PER_RULE,
   MAX_RULES,
   referencedVariants,
+  rollbackSchema,
   updateFlagSchema,
   updateTargetingSchema,
 } from '#src/index.js';
@@ -520,5 +523,57 @@ describe('a check in the configuration', () => {
       attribute: 'country',
       operator: 'exists',
     });
+  });
+});
+
+describe('the list versions query', () => {
+  it('reads 50 versions at a time without a query, and the query string values', () => {
+    expect(listVersionsQuerySchema.parse({})).toEqual({ limit: 50 });
+    expect(listVersionsQuerySchema.parse({ limit: '200', cursor: 'Mw' })).toEqual({
+      limit: 200,
+      cursor: 'Mw',
+    });
+  });
+
+  it.each([{ limit: '0' }, { limit: '201' }, { page: '2' }])('refuses %j', (query) => {
+    expect(listVersionsQuerySchema.safeParse(query).success).toBe(false);
+  });
+});
+
+describe('a version list in a response', () => {
+  const item = {
+    version: 4,
+    publishedAt: '2026-12-06T10:00:00.000Z',
+    change: 'rollback',
+    restoredVersion: 2,
+    content: {
+      key: 'new-checkout',
+      type: 'boolean',
+      variants: [
+        { key: 'true', value: true },
+        { key: 'false', value: false },
+      ],
+      offVariant: 'false',
+      enabled: true,
+      rules: [],
+      defaultOutcome: { kind: 'variant', variant: 'true' },
+      minFormatVersion: 1,
+    },
+  };
+
+  it('takes a change and a flag type it does not know', () => {
+    const later = { ...item, change: 'schedule', content: { ...item.content, type: 'json' } };
+    expect(flagVersionListSchema.safeParse({ items: [later] }).success).toBe(true);
+  });
+
+  it('requires restoredVersion, which is null rather than missing for other changes', () => {
+    const { restoredVersion: _, ...without } = item;
+    expect(flagVersionListSchema.safeParse({ items: [without] }).success).toBe(false);
+  });
+});
+
+describe('the rollback request', () => {
+  it.each([{}, { baseVersion: 0 }, { baseVersion: 1, version: 2 }])('refuses %j', (body) => {
+    expect(rollbackSchema.safeParse(body).success).toBe(false);
   });
 });

@@ -4,17 +4,37 @@ import { Inject, Injectable } from '@nestjs/common';
 import {
   BOOLEAN_FLAG_VARIANTS,
   type createFlagSchema,
+  type flagVersionListSchema,
   type killFlagSchema,
   referencedVariants,
   type updateFlagSchema,
   type updateTargetingSchema,
 } from '@flaglab/contracts';
 import type { Rule } from '@flaglab/rules';
-import { and, asc, eq, ilike, inArray, isNotNull, isNull, or, type SQL, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  ilike,
+  inArray,
+  isNotNull,
+  isNull,
+  lt,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
 import type { z } from 'zod';
 import { DATABASE, type Database, type Transaction } from '#src/db/database.module.js';
 import { isUniqueViolation } from '#src/db/errors.js';
-import { environments, flagEnvironments, flags, type Outcome } from '#src/db/schema/index.js';
+import {
+  environments,
+  flagEnvironments,
+  flags,
+  flagVersions,
+  type Outcome,
+} from '#src/db/schema/index.js';
 import { ProblemException } from '#src/errors/problem.js';
 import { containsPattern } from '#src/flags/flag-list.js';
 import { flagEnvironmentIds, publish, raiseRevisions } from '#src/flags/publish.js';
@@ -24,6 +44,10 @@ export type CreateFlagInput = z.output<typeof createFlagSchema>;
 export type UpdateFlagInput = z.output<typeof updateFlagSchema>;
 export type KillFlagInput = z.output<typeof killFlagSchema>;
 export type UpdateTargetingInput = z.output<typeof updateTargetingSchema>;
+export type FlagVersion = z.output<typeof flagVersionListSchema>['items'][number];
+
+/** A page of versions, newest first; `more` says whether another page follows. */
+export type VersionPage = { page: FlagVersion[]; more: boolean };
 
 /** The state of a flag in one environment, with the environment's key. */
 export type FlagState = {
@@ -70,7 +94,7 @@ export class FlagsService {
             source: 'admin',
             variants: input.type === 'boolean' ? [...BOOLEAN_FLAG_VARIANTS] : input.variants,
             offVariant: input.offVariant,
-            salt: randomBytes(16).toString('base64url'),
+            salt: newSalt(),
           })
           .returning();
 
@@ -279,30 +303,7 @@ export class FlagsService {
     input: UpdateTargetingInput,
   ): Promise<FlagWithStates | undefined> {
     return this.change(projectId, key, { rejectArchived: true }, async (tx, flag) => {
-      const [state] = await tx
-        .select({
-          version: flagEnvironments.version,
-          rules: flagEnvironments.rules,
-          defaultOutcome: flagEnvironments.defaultOutcome,
-        })
-        .from(flagEnvironments)
-        .where(
-          and(
-            eq(flagEnvironments.flagId, flag.id),
-            eq(flagEnvironments.environmentId, environmentId),
-          ),
-        );
-      if (state === undefined) {
-        throw new Error('The flag has no state in the environment');
-      }
-      if (state.version !== input.baseVersion) {
-        throw new ProblemException(
-          409,
-          'VERSION_CONFLICT',
-          `Version ${String(input.baseVersion)} is not the current version`,
-          { currentVersion: state.version },
-        );
-      }
+      const state = await this.currentTargeting(tx, flag.id, environmentId, input.baseVersion);
 
       const kept = new Set(state.rules.map((rule) => rule.id));
       const taken = new Set(kept);
@@ -342,6 +343,113 @@ export class FlagsService {
         );
       await publish(tx, flag.id, [environmentId], 'targeting');
     });
+  }
+
+  async rollback(
+    projectId: string,
+    key: string,
+    environmentId: string,
+    version: number,
+    baseVersion: number,
+  ): Promise<FlagWithStates | undefined> {
+    return this.change(projectId, key, { rejectArchived: true }, async (tx, flag) => {
+      const state = await this.currentTargeting(tx, flag.id, environmentId, baseVersion);
+
+      const [restored] = await tx
+        .select({ snapshot: flagVersions.snapshot })
+        .from(flagVersions)
+        .where(
+          and(
+            eq(flagVersions.flagId, flag.id),
+            eq(flagVersions.environmentId, environmentId),
+            eq(flagVersions.version, version),
+          ),
+        );
+      if (restored === undefined) {
+        throw new ProblemException(404, 'VERSION_NOT_FOUND');
+      }
+
+      const { rules, defaultOutcome } = restored.snapshot;
+      const declared = new Set(flag.variants.map((variant) => variant.key));
+      const outcomes = [defaultOutcome, ...rules.map((rule) => rule.outcome)];
+      for (const variant of outcomes.flatMap(referencedVariants)) {
+        if (!declared.has(variant)) {
+          throw new ProblemException(
+            409,
+            'VARIANT_REMOVED',
+            `Version ${String(version)} uses variant ${variant}, which the flag no longer has`,
+          );
+        }
+      }
+
+      if (
+        isDeepStrictEqual(rules, state.rules) &&
+        isDeepStrictEqual(defaultOutcome, state.defaultOutcome)
+      ) {
+        return;
+      }
+
+      await tx
+        .update(flagEnvironments)
+        .set({ rules, defaultOutcome })
+        .where(
+          and(
+            eq(flagEnvironments.flagId, flag.id),
+            eq(flagEnvironments.environmentId, environmentId),
+          ),
+        );
+      await publish(tx, flag.id, [environmentId], 'rollback', version);
+    });
+  }
+
+  async reshuffleSalt(projectId: string, key: string): Promise<FlagWithStates | undefined> {
+    return this.change(projectId, key, { rejectArchived: true }, async (tx, flag) => {
+      await tx.update(flags).set({ salt: newSalt() }).where(eq(flags.id, flag.id));
+      await publish(tx, flag.id, await flagEnvironmentIds(tx, flag.id), 'salt');
+    });
+  }
+
+  /** Undefined when the project has no such flag. */
+  async listVersions(
+    projectId: string,
+    key: string,
+    environmentId: string,
+    query: { limit: number; before: number | undefined },
+  ): Promise<VersionPage | undefined> {
+    const [flag] = await this.db
+      .select({ id: flags.id })
+      .from(flags)
+      .where(and(eq(flags.projectId, projectId), eq(flags.key, key)));
+    if (flag === undefined) {
+      return undefined;
+    }
+
+    const rows = await this.db
+      .select()
+      .from(flagVersions)
+      .where(
+        and(
+          eq(flagVersions.flagId, flag.id),
+          eq(flagVersions.environmentId, environmentId),
+          query.before === undefined ? undefined : lt(flagVersions.version, query.before),
+        ),
+      )
+      .orderBy(desc(flagVersions.version))
+      .limit(query.limit + 1);
+
+    return {
+      page: rows.slice(0, query.limit).map((row) => {
+        const { salt: _, ...content } = row.snapshot;
+        return {
+          version: row.version,
+          publishedAt: row.publishedAt.toISOString(),
+          change: row.change,
+          restoredVersion: row.restoredVersion,
+          content: { ...content, variants: [...content.variants], rules: [...content.rules] },
+        };
+      }),
+      more: rows.length > query.limit,
+    };
   }
 
   async archive(projectId: string, key: string): Promise<FlagWithStates | undefined> {
@@ -459,6 +567,37 @@ export class FlagsService {
     return { flag, states };
   }
 
+  /** The rules and the default outcome now, after checking that `baseVersion` is still current. */
+  private async currentTargeting(
+    tx: Transaction,
+    flagId: string,
+    environmentId: string,
+    baseVersion: number,
+  ): Promise<{ rules: readonly Rule[]; defaultOutcome: Outcome }> {
+    const [state] = await tx
+      .select({
+        version: flagEnvironments.version,
+        rules: flagEnvironments.rules,
+        defaultOutcome: flagEnvironments.defaultOutcome,
+      })
+      .from(flagEnvironments)
+      .where(
+        and(eq(flagEnvironments.flagId, flagId), eq(flagEnvironments.environmentId, environmentId)),
+      );
+    if (state === undefined) {
+      throw new Error('The flag has no state in the environment');
+    }
+    if (state.version !== baseVersion) {
+      throw new ProblemException(
+        409,
+        'VERSION_CONFLICT',
+        `Version ${String(baseVersion)} is not the current version`,
+        { currentVersion: state.version },
+      );
+    }
+    return state;
+  }
+
   private async change(
     projectId: string,
     key: string,
@@ -495,4 +634,8 @@ function newRuleId(taken: ReadonlySet<string>): string {
       return id;
     }
   }
+}
+
+function newSalt(): string {
+  return randomBytes(16).toString('base64url');
 }
