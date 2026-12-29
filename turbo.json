@@ -20,6 +20,11 @@
       "cache": false,
       "passThroughEnv": ["DOCKER_*", "TESTCONTAINERS_*", "RYUK_CONTAINER_IMAGE", "DEBUG"]
     },
+    "//#test:integration:root": {
+      "dependsOn": ["@flaglab/server#build", "@flaglab/sdk-js#build"],
+      "cache": false,
+      "passThroughEnv": ["DOCKER_*", "TESTCONTAINERS_*", "RYUK_CONTAINER_IMAGE", "DEBUG"]
+    },
     "@flaglab/server#test": {
       "dependsOn": ["build", "^build"],
       "outputs": ["coverage/**"]
@@ -34,13 +39,13 @@
       "passThroughEnv": ["*"]
     },
     "//#lint:root": {
-      "dependsOn": ["@flaglab/rules#build", "@flaglab/contracts#build"]
+      "dependsOn": ["@flaglab/rules#build", "@flaglab/contracts#build", "@flaglab/sdk-js#build"]
     },
     "//#test:root": {
       "dependsOn": ["@flaglab/rules#build", "@flaglab/contracts#build", "@flaglab/sdk-js#build"]
     },
     "//#typecheck:root": {
-      "dependsOn": ["@flaglab/rules#build", "@flaglab/contracts#build"]
+      "dependsOn": ["@flaglab/rules#build", "@flaglab/contracts#build", "@flaglab/sdk-js#build"]
     }
   },
   "globalDependencies": [

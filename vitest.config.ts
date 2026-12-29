@@ -7,7 +7,13 @@ export default defineConfig({
     projects: [
       'apps/*/vitest.config.ts',
       'packages/*/vitest.config.ts',
-      { test: { name: 'root', include: ['tests/**/*.test.ts'] } },
+      {
+        test: {
+          name: 'root',
+          include: ['tests/**/*.test.ts'],
+          exclude: ['tests/**/*.int.test.ts'],
+        },
+      },
     ],
   },
 });
