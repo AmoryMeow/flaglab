@@ -721,7 +721,109 @@ describe('listing flags', () => {
   });
 });
 
+const revisionsOf = async (project: string): Promise<Record<string, unknown>[]> =>
+  select(
+    `SELECT e.key, e.revision FROM environments e JOIN projects p ON p.id = e.project_id
+     WHERE p.key = '${project}' ORDER BY e.position`,
+  );
+
+// The versions of a flag as `environment:version:change`, in the order they were published.
+async function historyOf(project: string, flag: string): Promise<string[]> {
+  const rows = await select(
+    `SELECT e.key, v.version, v.change FROM flag_versions v
+     JOIN environments e ON e.id = v.environment_id
+     JOIN flags f ON f.id = v.flag_id
+     JOIN projects p ON p.id = f.project_id
+     WHERE p.key = '${project}' AND f.key = '${flag}'
+     ORDER BY v.published_at, e.position`,
+  );
+  return rows.map(
+    ({ key, version, change }) => `${String(key)}:${String(version)}:${String(change)}`,
+  );
+}
+
 describe('publishing', () => {
+  it('publishes each change of #13 where the configuration changed, and nothing for the rest', async () => {
+    expect(
+      (await call('POST', '/projects', { key: 'publishing', name: 'Publishing' })).status,
+    ).toBe(201);
+    await create({ type: 'boolean', key: 'flag', name: 'Flag' }, 'publishing');
+    const path = `${flagsPath('publishing')}/flag`;
+    const steps: ['POST' | 'PATCH', string, unknown?][] = [
+      ['POST', '/environments/dev/enable'],
+      ['POST', '/environments/dev/enable'],
+      ['POST', '/kill', { allEnvironments: true }],
+      ['POST', '/environments/dev/disable'],
+      ['POST', '/environments/staging/enable'],
+      ['POST', '/environments/staging/disable'],
+      ['PATCH', '', { name: 'Renamed', description: 'Text', owner: 'Team' }],
+      ['PATCH', '', { offVariant: 'false' }],
+      ['PATCH', '', { offVariant: 'true' }],
+    ];
+    for (const [method, suffix, body] of steps) {
+      expect((await call(method, `${path}${suffix}`, body)).status).toBe(200);
+    }
+    expect(await historyOf('publishing', 'flag')).toEqual([
+      'dev:1:create',
+      'staging:1:create',
+      'production:1:create',
+      'dev:2:enable',
+      'dev:3:kill',
+      'staging:2:enable',
+      'staging:3:disable',
+      'dev:4:variants',
+      'staging:4:variants',
+      'production:2:variants',
+    ]);
+    expect(await revisionsOf('publishing')).toEqual([
+      { key: 'dev', revision: 4 },
+      { key: 'staging', revision: 4 },
+      { key: 'production', revision: 2 },
+    ]);
+
+    expect((await call('POST', `${path}/archive`)).status).toBe(200);
+    expect((await call('POST', `${path}/archive`)).status).toBe(200);
+    expect(await revisionsOf('publishing')).toEqual([
+      { key: 'dev', revision: 5 },
+      { key: 'staging', revision: 5 },
+      { key: 'production', revision: 3 },
+    ]);
+    const unarchived = flagSchema.parse((await call('POST', `${path}/unarchive`)).body);
+    expect(unarchived.environments.map(({ key, version }) => `${key}:${String(version)}`)).toEqual([
+      'dev:5',
+      'staging:5',
+      'production:3',
+    ]);
+    expect((await historyOf('publishing', 'flag')).slice(-3)).toEqual([
+      'dev:5:unarchive',
+      'staging:5:unarchive',
+      'production:3:unarchive',
+    ]);
+  });
+
+  it('keeps the latest version of every environment equal to its current state', async () => {
+    expect(
+      (await call('POST', `${flagsPath('publishing')}/flag/environments/production/enable`)).status,
+    ).toBe(200);
+    const mismatched = await select(
+      `SELECT e.key FROM flag_environments s
+       JOIN environments e ON e.id = s.environment_id
+       JOIN flags f ON f.id = s.flag_id
+       JOIN projects p ON p.id = f.project_id
+       LEFT JOIN flag_versions v ON v.flag_id = s.flag_id AND v.environment_id = s.environment_id
+         AND v.version = s.version
+       WHERE p.key = 'publishing' AND f.key = 'flag' AND (
+         v.snapshot IS NULL
+         OR (v.snapshot->'enabled') IS DISTINCT FROM to_jsonb(s.enabled)
+         OR (v.snapshot->'defaultOutcome') IS DISTINCT FROM s.default_outcome
+         OR (v.snapshot->'rules') IS DISTINCT FROM s.rules
+         OR (v.snapshot->'variants') IS DISTINCT FROM f.variants
+         OR (v.snapshot->>'offVariant') IS DISTINCT FROM f.off_variant
+         OR (v.snapshot->>'salt') IS DISTINCT FROM f.salt)`,
+    );
+    expect(mismatched).toEqual([]);
+  });
+
   it('creates flags concurrently without a deadlock and counts every one in each revision', async () => {
     const { status } = await call('POST', '/projects', { key: 'concurrent', name: 'Concurrent' });
     expect(status).toBe(201);
@@ -741,5 +843,35 @@ describe('publishing', () => {
       { key: 'staging', revision: 20 },
       { key: 'production', revision: 20 },
     ]);
+  });
+
+  it('never deadlocks when flags are created and killed at the same time, and counts every publish', async () => {
+    const existing = Array.from({ length: 10 }, (_, index) => `kill-${index}`);
+    for (const key of existing) {
+      await create({ type: 'boolean', key, name: key }, 'concurrent');
+      for (const environment of ['dev', 'staging', 'production']) {
+        await call('POST', `${flagsPath('concurrent')}/${key}/environments/${environment}/enable`);
+      }
+    }
+    const before = await revisionsOf('concurrent');
+    const replies = await Promise.all([
+      ...existing.map((key) =>
+        call('POST', `${flagsPath('concurrent')}/${key}/kill`, { allEnvironments: true }),
+      ),
+      ...Array.from({ length: 10 }, (_, index) =>
+        call('POST', flagsPath('concurrent'), {
+          type: 'boolean',
+          key: `new-${index}`,
+          name: `New ${index}`,
+        }),
+      ),
+    ]);
+    expect(replies.map(({ status }) => status)).toEqual([
+      ...existing.map(() => 200),
+      ...existing.map(() => 201),
+    ]);
+    expect(await revisionsOf('concurrent')).toEqual(
+      before.map(({ key, revision }) => ({ key, revision: Number(revision) + 20 })),
+    );
   });
 });
