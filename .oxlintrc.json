@@ -117,6 +117,74 @@
       }
     },
     {
+      "files": ["packages/sdk-js/src/react/**"],
+      "rules": {
+        "typescript/no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@flaglab/contracts",
+                "allowTypeImports": true,
+                "message": "sdk-js imports values only from @flaglab/contracts/envelope: the rest of contracts pulls in zod."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "*",
+                  "!./**",
+                  "!#src/**",
+                  "!@flaglab/rules",
+                  "!@flaglab/contracts",
+                  "!@flaglab/contracts/envelope",
+                  "!react",
+                  "!react/**"
+                ],
+                "message": "The React binding of sdk-js imports only the package's own files, @flaglab/rules, @flaglab/contracts and react."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/sdk-js/src/react/**/*.test.ts"],
+      "rules": {
+        "typescript/no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@flaglab/contracts",
+                "allowTypeImports": true,
+                "message": "sdk-js imports values only from @flaglab/contracts/envelope: the rest of contracts pulls in zod."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "*",
+                  "!./**",
+                  "!#src/**",
+                  "!@flaglab/rules",
+                  "!@flaglab/contracts",
+                  "!@flaglab/contracts/envelope",
+                  "!react",
+                  "!react/**",
+                  "!react-dom/**",
+                  "!@testing-library/react",
+                  "!vitest",
+                  "!node:*"
+                ],
+                "message": "Tests of the React binding import only what it does, react-dom, @testing-library/react, vitest and Node built-ins."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["packages/contracts/src/**"],
       "rules": {
         "typescript/no-restricted-imports": [

@@ -128,6 +128,47 @@ const cases: readonly Case[] = [
     code: "import * as fc from 'fast-check';",
     forbidden: false,
   },
+  {
+    file: 'packages/sdk-js/src/hooks.ts',
+    code: "import { useState } from 'react';",
+    forbidden: true,
+  },
+  {
+    file: 'packages/sdk-js/src/react/hooks.ts',
+    code: "import { useState } from 'react';",
+    forbidden: false,
+  },
+  {
+    file: 'packages/sdk-js/src/react/runtime.ts',
+    code: "import { jsx } from 'react/jsx-runtime';",
+    forbidden: false,
+  },
+  {
+    file: 'packages/sdk-js/src/react/dom.ts',
+    code: "import { createRoot } from 'react-dom/client';",
+    forbidden: true,
+  },
+  { file: 'packages/sdk-js/src/react/zod.ts', code: "import { z } from 'zod';", forbidden: true },
+  {
+    file: 'packages/sdk-js/src/react/contracts.ts',
+    code: "import { sdkConfigSchema } from '@flaglab/contracts';",
+    forbidden: true,
+  },
+  {
+    file: 'packages/sdk-js/src/react/hooks.test.ts',
+    code: "import { render } from '@testing-library/react';",
+    forbidden: false,
+  },
+  {
+    file: 'packages/sdk-js/src/react/server.test.ts',
+    code: "import { renderToString } from 'react-dom/server';",
+    forbidden: false,
+  },
+  {
+    file: 'packages/sdk-js/src/client.test.ts',
+    code: "import { render } from '@testing-library/react';",
+    forbidden: true,
+  },
   { file: 'packages/ui/src/react.ts', code: "import { useState } from 'react';", forbidden: false },
   { file: 'packages/ui/src/sdk.ts', code: "import { x } from '@flaglab/sdk-js';", forbidden: true },
 

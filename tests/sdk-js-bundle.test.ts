@@ -5,7 +5,7 @@ import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
 
 const ROOT = resolve(import.meta.dirname, '..');
-const ENTRY = join(ROOT, 'packages/sdk-js/dist/index.js');
+const DIST = join(ROOT, 'packages/sdk-js/dist');
 
 /** Reads a string from the package.json of a directory, such as its `imports` for `#src/*.js`. */
 function packageField(directory: string, ...keys: readonly string[]): string | undefined {
@@ -49,10 +49,10 @@ function resolveImport(specifier: string, from: string): string | undefined {
   return join(root, target);
 }
 
-function bundledModules(): { files: string[]; external: string[] } {
+function bundledModules(entry: string): { files: string[]; external: string[] } {
   const files = new Set<string>();
   const external = new Set<string>();
-  const pending = [ENTRY];
+  const pending = [join(DIST, entry)];
   for (let file = pending.pop(); file !== undefined; file = pending.pop()) {
     if (files.has(file)) {
       continue;
@@ -76,11 +76,21 @@ function bundledModules(): { files: string[]; external: string[] } {
 
 describe('the built sdk-js', () => {
   it('imports no npm package, so no zod, through any of its modules', () => {
-    const { files, external } = bundledModules();
+    const { files, external } = bundledModules('index.js');
 
     expect(external).toStrictEqual([]);
     expect(files).toContain('packages/rules/dist/index.js');
     expect(files).toContain('packages/contracts/dist/envelope.js');
     expect(files).not.toContain('packages/contracts/dist/index.js');
+  });
+
+  it('imports no npm package other than react through its React entry point', () => {
+    const { files, external } = bundledModules('react/index.js');
+
+    expect(external.filter((name) => name !== 'react' && !name.startsWith('react/'))).toStrictEqual(
+      [],
+    );
+    expect(external).toContain('react');
+    expect(files).toContain('packages/sdk-js/dist/react/use-flag.js');
   });
 });

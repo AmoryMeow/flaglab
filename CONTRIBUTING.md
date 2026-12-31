@@ -119,6 +119,8 @@ Any other `@flaglab/*` import is a lint error. `demo-shop` stands in for a custo
 
 `rules` and `stats` run identically on the server, in browsers and in React Native, so they import nothing outside their own package: no npm packages, no Node or browser APIs.
 
+`sdk-js` imports no npm package either, so applications that use it bundle only Flaglab code. The one exception is `react` in `src/react/**`, the entry point `@flaglab/sdk-js/react`, where `react` is an optional peer dependency: an application without React never loads it.
+
 Inside a workspace, modules import each other with `./` paths or through the `#src/*` subpath import declared in its `package.json` (`import { match } from '#src/match.js'`). `../` imports in `src` are lint errors, because a relative path can reach another workspace's sources.
 
 The rules are in `.oxlintrc.json`; `tests/boundaries.test.ts` checks them for every row of the table.

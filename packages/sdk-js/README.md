@@ -50,6 +50,35 @@ app.get('/checkout', (request, response) => {
 
 A server key is refused when a browser sends it.
 
+## In React
+
+`@flaglab/sdk-js/react` binds a client to React 18 or 19. `react` is an optional peer dependency: an application that does not import this entry point does not need React.
+
+```tsx
+import { createClient } from '@flaglab/sdk-js';
+import { FlaglabProvider, useFlag } from '@flaglab/sdk-js/react';
+
+const flags = createClient({ key: 'flaglab_client_…', baseUrl: 'https://flags.example.com' });
+
+function App() {
+  return (
+    <FlaglabProvider client={flags}>
+      <Checkout />
+    </FlaglabProvider>
+  );
+}
+
+function Checkout() {
+  const newCheckout = useFlag('new-checkout', false);
+  return newCheckout ? <NewCheckout /> : <OldCheckout />;
+}
+```
+
+- `useFlag(flagKey, defaultValue, context?)` returns what `getValue()` returns and re-renders the component when that value changes, after a new configuration or `setContext()`. A change to other flags does not re-render it.
+- The provider neither creates nor closes the client: create it once, outside components, and call `close()` when the application no longer needs it.
+- A server render returns the default; the client's value appears after hydration.
+- `useFlag` outside a `FlaglabProvider` throws.
+
 ## Reading flags
 
 - `getValue(flagKey, defaultValue, context?)` returns the flag's value, of the type of the default.
