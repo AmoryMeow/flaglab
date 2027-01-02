@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
+    ".": "./src/index.ts",
     "./preset": "./src/preset/index.ts"
   },
   "imports": {
@@ -11,13 +12,29 @@
   },
   "scripts": {
     "codegen": "panda codegen --silent",
+    "storybook": "storybook dev --port 6006 --no-open",
+    "build-storybook": "storybook build --test",
     "typecheck": "tsc -p tsconfig.json",
     "lint": "oxlint --type-aware --deny-warnings",
-    "test": "vitest run"
+    "test": "vitest run",
+    "test:browser": "vitest run --config vitest.browser.config.ts"
   },
   "devDependencies": {
     "@pandacss/dev": "^2.8.0",
     "@pandacss/preset-base": "^2.8.0",
-    "@pandacss/preset-panda": "^2.8.0"
+    "@pandacss/preset-panda": "^2.8.0",
+    "@storybook/addon-a11y": "^11.1.2",
+    "@storybook/addon-vitest": "^11.1.2",
+    "@storybook/react-vite": "^11.1.2",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitest/browser-playwright": "^5.1.1",
+    "playwright": "^1.66.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "storybook": "^11.1.2"
+  },
+  "dependencies": {
+    "react-aria-components": "^1.23.0"
   }
 }

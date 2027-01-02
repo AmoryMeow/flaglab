@@ -15,6 +15,10 @@
       "dependsOn": ["codegen", "^build"],
       "outputs": ["coverage/**"]
     },
+    "test:browser": {
+      "dependsOn": ["codegen", "^build"],
+      "outputs": ["coverage/browser/**"]
+    },
     "test:integration": {
       "dependsOn": ["^build"],
       "cache": false,

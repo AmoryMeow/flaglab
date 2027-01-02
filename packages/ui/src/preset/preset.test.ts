@@ -16,6 +16,20 @@ describe('flaglabPreset', () => {
     });
   });
 
+  it('draws one focus ring for native and react-aria keyboard focus', () => {
+    expect(flaglabPreset.globalCss).toMatchObject({
+      ':is(:focus-visible, [data-focus-visible])': { outlineColor: 'border.focus' },
+    });
+  });
+
+  it('stops animations and transitions when the user asks for reduced motion', () => {
+    expect(flaglabPreset.globalCss).toMatchObject({
+      '@media (prefers-reduced-motion: reduce)': {
+        '*, ::before, ::after': { transitionDuration: '0.01ms !important' },
+      },
+    });
+  });
+
   it('declares every primitive and semantic colour with a value per theme', () => {
     const theme = flaglabPreset.theme.extend;
 

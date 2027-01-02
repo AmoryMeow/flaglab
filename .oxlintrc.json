@@ -22,6 +22,12 @@
   },
   "overrides": [
     {
+      "files": ["packages/ui/.storybook/**"],
+      "rules": {
+        "import/no-unassigned-import": ["error", { "allow": ["**/*.css"] }]
+      }
+    },
+    {
       "files": ["packages/rules/src/**", "packages/stats/src/**"],
       "rules": {
         "typescript/no-restricted-imports": [
