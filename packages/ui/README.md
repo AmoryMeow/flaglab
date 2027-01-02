@@ -35,9 +35,11 @@ import { Button } from '@flaglab/ui';
 </Button>;
 ```
 
+`Button`, `Switch`, `Checkbox` and `TextField` (label, description and error message) are controls; `Badge` is a static label with a tone, and `StatusDot` shows a status as a shape and a text label, never by colour alone.
+
 Components are built on [react-aria-components](https://react-spectrum.adobe.com/react-aria/) and take its props. Each also takes `className`, added after its own classes. They hold no text of their own: the app passes translated labels.
 
-Every control draws the same focus ring from the preset, for native `:focus-visible` and for react-aria's `data-focus-visible`. With reduced motion requested, the preset turns transitions and animations off.
+Every control draws the same focus ring from the preset, for native `:focus-visible` and for react-aria's `data-focus-visible`. When the focus sits on a label, as in Switch and Checkbox, the component marks the part that shows the ring with `data-focus-ring`, and the preset moves the ring there. With reduced motion requested, the preset turns transitions and animations off.
 
 ## Themes
 
@@ -56,4 +58,4 @@ npm test -w @flaglab/ui               # unit tests, no browser
 npm run test:browser -w @flaglab/ui   # every story in Chromium, once per theme
 ```
 
-`test:browser` renders each story in light and in dark, runs its play function and fails on any axe violation, colour contrast included. It also holds the components to 80% line and branch coverage. Play functions send synthetic events, which CSS `:hover` ignores; what needs a real pointer goes in a `*.browser.test.tsx` file, run in the same Chromium. It needs Chromium: `npx playwright install chromium`. Storybook's telemetry and crash reports are off.
+`test:browser` renders each story in light and in dark, runs its play function and fails on any axe violation, colour contrast included. It also holds the components to 80% line and branch coverage. Play functions send synthetic events, which CSS `:hover` ignores; what needs a real pointer goes in a `*.browser.test.tsx` file, run in the same Chromium. `*.forced-colors.browser.test.tsx` files run with forced colours on, as in Windows High Contrast, and check that state stays visible. It needs Chromium: `npx playwright install chromium`. Storybook's telemetry and crash reports are off.

@@ -24,9 +24,6 @@ const button = cva({
       borderColor: 'border.default',
       cursor: 'not-allowed',
     },
-    _highContrast: {
-      _disabled: { color: '[GrayText]', borderColor: '[GrayText]' },
-    },
   },
   variants: {
     // Hover by react-aria's attribute, not :hover: it is never set on a disabled button.

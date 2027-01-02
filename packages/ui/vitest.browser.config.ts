@@ -28,9 +28,23 @@ const components: TestProjectInlineConfiguration = {
   test: {
     name: 'components',
     include: ['src/**/*.browser.test.tsx'],
+    exclude: ['src/**/*.forced-colors.browser.test.tsx'],
     setupFiles: ['./.storybook/browser-setup.ts'],
     // With reduced motion the preset turns transitions off, so colours are final when read.
     browser: chromium(playwright({ contextOptions: { reducedMotion: 'reduce' } })),
+  },
+};
+
+// Windows High Contrast and similar modes replace every colour, so state must survive that.
+const forcedColors: TestProjectInlineConfiguration = {
+  extends: true,
+  test: {
+    name: 'forced colors',
+    include: ['src/**/*.forced-colors.browser.test.tsx'],
+    setupFiles: ['./.storybook/browser-setup.ts'],
+    browser: chromium(
+      playwright({ contextOptions: { forcedColors: 'active', reducedMotion: 'reduce' } }),
+    ),
   },
 };
 
@@ -44,7 +58,7 @@ export default defineConfig({
     ],
   },
   test: {
-    projects: [storiesIn('light'), storiesIn('dark'), components],
+    projects: [storiesIn('light'), storiesIn('dark'), components, forcedColors],
     // The components' coverage: the unit run covers only the preset.
     coverage: {
       enabled: true,
