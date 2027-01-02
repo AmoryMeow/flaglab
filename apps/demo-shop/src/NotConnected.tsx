@@ -12,8 +12,8 @@ export function NotConnected({ problems }: NotConnectedProps) {
         ))}
       </ul>
       <p>
-        Copy <code>.env.example</code> to <code>.env.local</code>, fill it in, then restart the dev
-        server.
+        Run <code>npm run seed -w @flaglab/demo-shop</code> to write <code>.env.local</code>, or
+        copy <code>.env.example</code>, then restart the dev server.
       </p>
     </main>
   );
