@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+import { flaglabPreset } from './index.ts';
+import { palette } from './palette.ts';
+import { semanticColors } from './semantic-colors.ts';
+
+describe('flaglabPreset', () => {
+  it('brings Panda’s base utilities and scales, so an app needs no other preset', () => {
+    expect(flaglabPreset.presets).toEqual(['@pandacss/preset-base', '@pandacss/preset-panda']);
+  });
+
+  it('switches to dark by data-theme on <html> and sets color-scheme to match', () => {
+    expect(flaglabPreset.conditions.extend).toMatchObject({ dark: '[data-theme=dark] &' });
+    expect(flaglabPreset.globalCss).toMatchObject({
+      ':root': { colorScheme: 'light' },
+      ':root[data-theme=dark]': { colorScheme: 'dark' },
+    });
+  });
+
+  it('declares every primitive and semantic colour with a value per theme', () => {
+    const theme = flaglabPreset.theme.extend;
+
+    expect(theme.tokens.colors).toMatchObject({
+      indigo: { 600: { value: palette.indigo[600] } },
+    });
+    expect(Object.keys(theme.semanticTokens.colors)).toEqual(Object.keys(semanticColors));
+    expect(theme.semanticTokens.colors).toMatchObject({
+      'fg.default': { value: { base: '{colors.neutral.900}', _dark: '{colors.neutral.100}' } },
+    });
+  });
+});

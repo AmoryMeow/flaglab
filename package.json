@@ -57,7 +57,8 @@
     "cpu-features": false,
     "esbuild": false,
     "protobufjs": false,
-    "ssh2": false
+    "ssh2": false,
+    "@parcel/watcher": false
   },
   "lint-staged": {
     "*": "prettier --write --ignore-unknown",

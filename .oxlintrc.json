@@ -5,7 +5,7 @@
     "correctness": "error",
     "suspicious": "error"
   },
-  "ignorePatterns": ["**/dist/**", "**/coverage/**"],
+  "ignorePatterns": ["**/dist/**", "**/coverage/**", "**/styled-system/**"],
   "rules": {
     "typescript/consistent-type-imports": [
       "error",
@@ -231,8 +231,99 @@
           {
             "patterns": [
               {
-                "group": ["@flaglab/*"],
-                "message": "ui may not import other @flaglab packages."
+                "group": [
+                  "*",
+                  "!./**",
+                  "!#src/**",
+                  "!react",
+                  "!react/**",
+                  "!react-dom",
+                  "!react-dom/**",
+                  "!react-aria-components",
+                  "!react-aria-components/**",
+                  "!styled-system/**",
+                  "@*/react",
+                  "@*/react-dom",
+                  "*/react",
+                  "*/react-dom",
+                  "!./**/react",
+                  "!./**/react-dom",
+                  "!#src/**/react",
+                  "!#src/**/react-dom"
+                ],
+                "message": "ui imports only its own files, React, react-aria-components and styled-system: an app bundles all of it."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": ["packages/ui/src/preset/**"],
+      "rules": {
+        "typescript/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "*",
+                  "!./**",
+                  "!#src/**",
+                  "!@pandacss/dev",
+                  "!@pandacss/preset-base",
+                  "!@pandacss/preset-panda"
+                ],
+                "message": "The preset imports only its own files, @pandacss/dev and the Panda presets: apps load it at build time."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "files": [
+        "packages/ui/src/**/*.test.ts",
+        "packages/ui/src/**/*.test.tsx",
+        "packages/ui/src/**/*.stories.tsx"
+      ],
+      "rules": {
+        "typescript/no-restricted-imports": [
+          "error",
+          {
+            "patterns": [
+              {
+                "group": [
+                  "*",
+                  "!./**",
+                  "!#src/**",
+                  "!react",
+                  "!react/**",
+                  "!react-dom",
+                  "!react-dom/**",
+                  "!react-aria-components",
+                  "!react-aria-components/**",
+                  "!styled-system/**",
+                  "!@pandacss/dev",
+                  "!@pandacss/preset-base",
+                  "!@pandacss/preset-panda",
+                  "!vitest",
+                  "!vitest/**",
+                  "!storybook/**",
+                  "!@storybook/*",
+                  "!@storybook/*/**",
+                  "!node:*",
+                  "!node:*/**",
+                  "@*/react",
+                  "@*/react-dom",
+                  "*/react",
+                  "*/react-dom",
+                  "!./**/react",
+                  "!./**/react-dom",
+                  "!#src/**/react",
+                  "!#src/**/react-dom"
+                ],
+                "message": "Stories and tests of ui import what ui does, Storybook, Vitest and Node built-ins."
               }
             ]
           }

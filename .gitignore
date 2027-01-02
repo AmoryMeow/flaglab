@@ -7,6 +7,9 @@ build/
 *.tsbuildinfo
 vite.config.*.timestamp-*
 
+# Panda CSS: generated per app from the ui preset
+styled-system/
+
 # Turborepo
 .turbo/
 

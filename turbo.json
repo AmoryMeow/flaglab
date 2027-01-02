@@ -2,17 +2,17 @@
   "$schema": "https://turborepo.com/schema.json",
   "tasks": {
     "build": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["codegen", "^build"],
       "outputs": ["dist/**"]
     },
     "typecheck": {
-      "dependsOn": ["^build"]
+      "dependsOn": ["codegen", "^build"]
     },
     "lint": {
-      "dependsOn": ["^build"]
+      "dependsOn": ["codegen", "^build"]
     },
     "test": {
-      "dependsOn": ["^build"],
+      "dependsOn": ["codegen", "^build"],
       "outputs": ["coverage/**"]
     },
     "test:integration": {
@@ -51,6 +51,10 @@
     },
     "//#typecheck:root": {
       "dependsOn": ["@flaglab/rules#build", "@flaglab/contracts#build", "@flaglab/sdk-js#build"]
+    },
+    "codegen": {
+      "dependsOn": ["^codegen"],
+      "outputs": ["styled-system/**"]
     }
   },
   "globalDependencies": [
