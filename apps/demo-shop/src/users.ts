@@ -5,7 +5,8 @@ export type DemoUser = {
   readonly context: Context;
 };
 
-// Each user differs in the attributes a targeting rule is likely to use.
+// The seed targets these attributes: only Anna's country gets the free-shipping banner, and only
+// Ben's plan gets the express checkout button. Chloé gets what the rollout gives her user ID.
 export const DEMO_USERS: readonly [DemoUser, ...DemoUser[]] = [
   { name: 'Anna', context: { userId: 'user-anna', country: 'DE', plan: 'free' } },
   { name: 'Ben', context: { userId: 'user-ben', country: 'US', plan: 'pro' } },

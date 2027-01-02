@@ -8,9 +8,16 @@ export default mergeConfig(
     // The store's tests must not pick up a developer's .env.local, which holds a real key.
     envDir: false,
     test: {
+      include: ['src/**/*.test.{ts,tsx}', 'scripts/**/*.test.ts'],
       environment: 'jsdom',
       coverage: {
-        exclude: ['src/**/*.test.{ts,tsx}', 'src/**/*.test-data.ts', 'src/main.tsx'],
+        include: ['src/**/*.{ts,tsx}', 'scripts/**/*.ts'],
+        exclude: [
+          'src/**/*.test.{ts,tsx}',
+          'src/**/*.test-data.ts',
+          'scripts/**/*.test.ts',
+          'src/main.tsx',
+        ],
       },
     },
   }),

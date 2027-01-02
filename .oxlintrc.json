@@ -302,7 +302,7 @@
       }
     },
     {
-      "files": ["apps/demo-shop/src/**"],
+      "files": ["apps/demo-shop/src/**", "apps/demo-shop/scripts/**"],
       "rules": {
         "typescript/no-restricted-imports": [
           "error",

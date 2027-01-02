@@ -14,27 +14,51 @@ npm run db:migrate -w @flaglab/server
 npm start -w @flaglab/server                      # the server on http://127.0.0.1:3000
 ```
 
-Create a project with the flags below and a client key for one of its environments through the admin API. Then copy `apps/demo-shop/.env.example` to `apps/demo-shop/.env.local`, which git ignores, and fill in the key. In a second terminal:
+In a second terminal:
 
 ```sh
+npm run seed -w @flaglab/demo-shop                # the demo project, its flags and a client key
 npm run dev -w @flaglab/demo-shop                 # the store on http://localhost:5173
 ```
 
-Vite reads `.env.local` at start, so restart `npm run dev` after changing it. Without a client key and a URL, the store shows what is missing.
+The seed writes `VITE_FLAGLAB_URL` and `VITE_FLAGLAB_CLIENT_KEY` to `apps/demo-shop/.env.local`, which git ignores. Restart `npm run dev` after a seed: Vite reads the file at start.
 
-## The flags it reads
+## The seed
 
-| Flag                   | Type    | Values                            | In the store                                                                 |
-| ---------------------- | ------- | --------------------------------- | ---------------------------------------------------------------------------- |
-| `free-shipping-banner` | boolean | `true`, `false`                   | A free-shipping banner above the products                                    |
-| `checkout-button`      | string  | `classic`, `express`, `one-click` | The checkout button: `Place order`, `Express checkout` or `Buy in one click` |
+`npm run seed -w @flaglab/demo-shop [environment]` calls the admin API at `FLAGLAB_URL` (default `http://127.0.0.1:3000`). It:
 
-Before the first configuration arrives, or while Flaglab cannot be reached, the store shows the defaults from its code: no banner and `Place order`. A `checkout-button` value the store does not know also shows `Place order`.
+- creates the `demo-shop` project and two flags, with the same targeting in every environment;
+- enables both flags in the given environment, `dev` by default;
+- revokes the client keys it created before in that environment and creates a new one;
+- writes the key and the URL to `.env.local`, keeping the file's other lines. It never prints the key.
+
+Run it again at any time: it puts the flags back as described below and publishes a new version only where something differs.
+
+## What the flags do
+
+| Flag                   | Type    | Targeting                                                                               | In the store                                                                 |
+| ---------------------- | ------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------- |
+| `free-shipping-banner` | boolean | `true` when `country` is `DE`, otherwise `false`                                        | A free-shipping banner above the products                                    |
+| `checkout-button`      | string  | `express` when `plan` is `pro`; otherwise a rollout by `userId` over all three variants | The checkout button: `Place order`, `Express checkout` or `Buy in one click` |
 
 The header switches between three demo users. Switching calls `setContext()` on the same client, so the flags change at once with no request:
 
-| User  | `userId`     | `country` | `plan` |
-| ----- | ------------ | --------- | ------ |
-| Anna  | `user-anna`  | `DE`      | `free` |
-| Ben   | `user-ben`   | `US`      | `pro`  |
-| Chloé | `user-chloe` | `FR`      | `free` |
+| User  | `userId`     | `country` | `plan` | Banner | Checkout button    |
+| ----- | ------------ | --------- | ------ | ------ | ------------------ |
+| Anna  | `user-anna`  | `DE`      | `free` | yes    | from the rollout   |
+| Ben   | `user-ben`   | `US`      | `pro`  | no     | `Express checkout` |
+| Chloé | `user-chloe` | `FR`      | `free` | no     | from the rollout   |
+
+Each flag gets a random salt when it is created, so which variant the rollout gives Anna and Chloé differs between servers.
+
+Before the first configuration arrives, or while Flaglab cannot be reached, the store shows the defaults from its code: no banner and `Place order`. A `checkout-button` value the store does not know also shows `Place order`.
+
+## Try a change
+
+With the store open, turn the banner off in `dev` and watch it disappear:
+
+```sh
+curl -X POST http://127.0.0.1:3000/api/v1/projects/demo-shop/flags/free-shipping-banner/environments/dev/disable
+```
+
+Turn it back on with `.../enable`.
