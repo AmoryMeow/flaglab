@@ -22,6 +22,22 @@ describe('flaglabPreset', () => {
     });
   });
 
+  it('moves the ring to the marked part when a label holds the focus', () => {
+    expect(flaglabPreset.globalCss).toMatchObject({
+      ':is(:focus-visible, [data-focus-visible]):has(> [data-focus-ring])': {
+        outlineStyle: 'none',
+      },
+      ':is(:focus-visible, [data-focus-visible]) > [data-focus-ring]': {
+        outlineColor: 'border.focus',
+      },
+      '@media (forced-colors: active)': {
+        ':is(:focus-visible, [data-focus-visible]) > [data-focus-ring]': {
+          outlineColor: 'Highlight',
+        },
+      },
+    });
+  });
+
   it('stops animations and transitions when the user asks for reduced motion', () => {
     expect(flaglabPreset.globalCss).toMatchObject({
       '@media (prefers-reduced-motion: reduce)': {

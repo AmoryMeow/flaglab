@@ -16,6 +16,13 @@ const semanticColorTokens = Object.fromEntries(
   ]),
 );
 
+const focusRing = {
+  outlineWidth: '2px',
+  outlineStyle: 'solid',
+  outlineColor: 'border.focus',
+  outlineOffset: '2px',
+};
+
 /**
  * The Flaglab design system. An app lists it as its only preset and adds the `ui` sources to its
  * `include`: it brings Panda's base utilities and scales, so the app needs no other preset.
@@ -37,11 +44,15 @@ export const flaglabPreset = definePreset({
     body: { bg: 'bg.canvas', color: 'fg.default', fontFamily: 'body', textStyle: 'body' },
     // One ring for every control, ui's and the app's own. react-aria marks keyboard focus with
     // data-focus-visible, because it moves focus itself in menus and grids.
-    ':is(:focus-visible, [data-focus-visible])': {
-      outlineWidth: '2px',
-      outlineStyle: 'solid',
-      outlineColor: 'border.focus',
-      outlineOffset: '2px',
+    ':is(:focus-visible, [data-focus-visible])': focusRing,
+    // A control whose label holds the focus, such as a switch, draws the ring on the part it marks.
+    ':is(:focus-visible, [data-focus-visible]):has(> [data-focus-ring])': { outlineStyle: 'none' },
+    ':is(:focus-visible, [data-focus-visible]) > [data-focus-ring]': focusRing,
+    '@media (forced-colors: active)': {
+      // Parts that keep their own colours there need the system's focus colour.
+      ':is(:focus-visible, [data-focus-visible]) > [data-focus-ring]': {
+        outlineColor: 'Highlight',
+      },
     },
     '@media (prefers-reduced-motion: reduce)': {
       '*, ::before, ::after': {
