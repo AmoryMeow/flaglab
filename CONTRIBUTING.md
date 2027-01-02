@@ -217,6 +217,7 @@ Every resource under `/api/v1` follows these rules, so clients handle all of the
 - Colour is never the only way information is conveyed.
 - Production is always visually distinct from other environments.
 - English is the source language. Every user-facing string lives in the i18n catalogues; Russian is the second supported locale.
+- `demo-shop` is exempt from i18n: it stands in for a customer's application and is English only. It still meets the accessibility rules above.
 
 ## Performance budgets
 
