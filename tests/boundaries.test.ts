@@ -215,6 +215,11 @@ const cases: readonly Case[] = [
     code: "import { x } from '@flaglab/contracts';",
     forbidden: true,
   },
+  {
+    file: 'apps/demo-shop/src/react.ts',
+    code: "import { useFlag } from '@flaglab/sdk-js/react';",
+    forbidden: false,
+  },
 
   {
     file: 'apps/simulator/src/sdk.ts',
