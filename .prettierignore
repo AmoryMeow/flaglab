@@ -5,6 +5,7 @@ coverage/
 
 # Generated files
 package-lock.json
+styled-system/
 apps/server/drizzle/
 
 # Local tool settings

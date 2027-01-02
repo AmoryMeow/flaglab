@@ -171,6 +171,91 @@ const cases: readonly Case[] = [
   },
   { file: 'packages/ui/src/react.ts', code: "import { useState } from 'react';", forbidden: false },
   { file: 'packages/ui/src/sdk.ts', code: "import { x } from '@flaglab/sdk-js';", forbidden: true },
+  {
+    file: 'packages/ui/src/aria.ts',
+    code: "import { Button } from 'react-aria-components';",
+    forbidden: false,
+  },
+  {
+    file: 'packages/ui/src/styles.ts',
+    code: "import { css } from 'styled-system/css';",
+    forbidden: false,
+  },
+  {
+    file: 'packages/ui/src/own.ts',
+    code: "import { x } from './button.js';",
+    forbidden: false,
+  },
+  {
+    file: 'packages/ui/src/dom.ts',
+    code: "import { createPortal } from 'react-dom';",
+    forbidden: false,
+  },
+  {
+    file: 'packages/ui/src/subpath.ts',
+    code: "import { x } from '#src/components/button.js';",
+    forbidden: false,
+  },
+  {
+    file: 'packages/ui/src/testing.ts',
+    code: "import { render } from '@testing-library/react';",
+    forbidden: true,
+  },
+  {
+    file: 'packages/ui/src/preset/base.ts',
+    code: "import presetBase from '@pandacss/preset-base';",
+    forbidden: false,
+  },
+  {
+    file: 'packages/ui/src/addon.stories.tsx',
+    code: "import { a11y } from '@storybook/addon-a11y/preview';",
+    forbidden: false,
+  },
+  {
+    file: 'packages/ui/src/npm.ts',
+    code: "import { clsx } from 'clsx';",
+    forbidden: true,
+  },
+  {
+    file: 'packages/ui/src/panda.ts',
+    code: "import { defineRecipe } from '@pandacss/dev';",
+    forbidden: true,
+  },
+  {
+    file: 'packages/ui/src/vitest.ts',
+    code: "import { it } from 'vitest';",
+    forbidden: true,
+  },
+  {
+    file: 'packages/ui/src/preset/panda.ts',
+    code: "import { definePreset } from '@pandacss/dev';",
+    forbidden: false,
+  },
+  {
+    file: 'packages/ui/src/preset/react.ts',
+    code: "import { useState } from 'react';",
+    forbidden: true,
+  },
+  {
+    file: 'packages/ui/src/button.stories.tsx',
+    code: "import type { Meta } from '@storybook/react-vite';",
+    forbidden: false,
+  },
+  {
+    file: 'packages/ui/src/button.test.tsx',
+    code: "import { expect } from 'storybook/test';",
+    forbidden: false,
+  },
+  {
+    file: 'packages/ui/src/node.test.ts',
+    code: "import { readFile } from 'node:fs/promises';",
+    forbidden: false,
+  },
+  {
+    file: 'packages/ui/src/npm.test.ts',
+    code: "import { clsx } from 'clsx';",
+    forbidden: true,
+  },
 
   {
     file: 'packages/cli/src/contracts.ts',

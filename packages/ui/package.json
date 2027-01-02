@@ -1,0 +1,23 @@
+{
+  "name": "@flaglab/ui",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./preset": "./src/preset/index.ts"
+  },
+  "imports": {
+    "#src/*.js": "./src/*.ts"
+  },
+  "scripts": {
+    "codegen": "panda codegen --silent",
+    "typecheck": "tsc -p tsconfig.json",
+    "lint": "oxlint --type-aware --deny-warnings",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@pandacss/dev": "^2.8.0",
+    "@pandacss/preset-base": "^2.8.0",
+    "@pandacss/preset-panda": "^2.8.0"
+  }
+}
