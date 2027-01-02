@@ -28,6 +28,7 @@
     "test": "turbo run test test:root",
     "test:root": "vitest run --project root",
     "test:integration": "turbo run test:integration test:integration:root",
+    "test:browser": "turbo run test:browser",
     "test:integration:root": "vitest run --config vitest.integration.config.ts",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

@@ -35,6 +35,21 @@ export const flaglabPreset = definePreset({
     ':root': { colorScheme: 'light' },
     ':root[data-theme=dark]': { colorScheme: 'dark' },
     body: { bg: 'bg.canvas', color: 'fg.default', fontFamily: 'body', textStyle: 'body' },
+    // One ring for every control, ui's and the app's own. react-aria marks keyboard focus with
+    // data-focus-visible, because it moves focus itself in menus and grids.
+    ':is(:focus-visible, [data-focus-visible])': {
+      outlineWidth: '2px',
+      outlineStyle: 'solid',
+      outlineColor: 'border.focus',
+      outlineOffset: '2px',
+    },
+    '@media (prefers-reduced-motion: reduce)': {
+      '*, ::before, ::after': {
+        animationDuration: '0.01ms !important',
+        animationIterationCount: '1 !important',
+        transitionDuration: '0.01ms !important',
+      },
+    },
   },
   theme: {
     extend: {

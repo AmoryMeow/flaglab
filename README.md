@@ -53,6 +53,7 @@ Run from the repository root. [Turborepo](https://turborepo.com) runs each task 
 | `npm run lint`             | Lint all workspaces and root files        |
 | `npm test`                 | Run tests with coverage                   |
 | `npm run test:integration` | Run integration tests; needs Docker       |
+| `npm run test:browser`     | Run component stories in Chromium         |
 | `npm run format`           | Format all files                          |
 | `npx vitest`               | Run tests of all workspaces in watch mode |
 

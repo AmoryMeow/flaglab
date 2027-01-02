@@ -25,6 +25,20 @@ export default defineConfig({
 
 The preset includes `@pandacss/preset-base` and `@pandacss/preset-panda`, so the app lists no other preset.
 
+## Components
+
+```tsx
+import { Button } from '@flaglab/ui';
+
+<Button variant="primary" onPress={save}>
+  {t('flags.save')}
+</Button>;
+```
+
+Components are built on [react-aria-components](https://react-spectrum.adobe.com/react-aria/) and take its props. Each also takes `className`, added after its own classes. They hold no text of their own: the app passes translated labels.
+
+Every control draws the same focus ring from the preset, for native `:focus-visible` and for react-aria's `data-focus-visible`. With reduced motion requested, the preset turns transitions and animations off.
+
 ## Themes
 
 The theme is `data-theme="light"` or `data-theme="dark"` on `<html>`; without the attribute it is light. The attribute sits on `<html>` so that dialogs and popovers, which render into `<body>`, get the theme too. The preset sets `color-scheme` to match, so native controls and scrollbars follow.
@@ -36,6 +50,10 @@ Components use semantic colours (`fg.muted`, `bg.surface`, `border.focus`, `stat
 ## Develop
 
 ```sh
-npm run codegen -w @flaglab/ui   # write styled-system after a change to the preset
-npm test -w @flaglab/ui          # unit tests, no browser
+npm run codegen -w @flaglab/ui        # write styled-system after a change to the preset
+npm run storybook -w @flaglab/ui      # stories at http://localhost:6006, with a theme switch
+npm test -w @flaglab/ui               # unit tests, no browser
+npm run test:browser -w @flaglab/ui   # every story in Chromium, once per theme
 ```
+
+`test:browser` renders each story in light and in dark, runs its play function and fails on any axe violation, colour contrast included. It also holds the components to 80% line and branch coverage. Play functions send synthetic events, which CSS `:hover` ignores; what needs a real pointer goes in a `*.browser.test.tsx` file, run in the same Chromium. It needs Chromium: `npx playwright install chromium`. Storybook's telemetry and crash reports are off.

@@ -22,6 +22,8 @@ playwright/.cache/
 
 # Storybook
 storybook-static/
+# Vitest browser mode: screenshots of failed tests.
+.vitest/
 *storybook.log
 
 # Environment

@@ -11,5 +11,5 @@
     "types": ["node"],
     "paths": { "styled-system/*": ["./styled-system/*"] }
   },
-  "include": ["src", "*.ts"]
+  "include": ["src", ".storybook", "*.ts"]
 }
